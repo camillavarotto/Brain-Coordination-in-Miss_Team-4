@@ -1,0 +1,5 @@
+numpy
+panda
+pynwb
+jupyter
+matplotlib
