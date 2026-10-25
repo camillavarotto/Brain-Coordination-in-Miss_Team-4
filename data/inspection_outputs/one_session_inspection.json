@@ -1,0 +1,472 @@
+{
+  "file": "../data/sub-PG019_ses-20200904T224847-processed-behavior.nwb",
+  "errors": null,
+  "metadata": {
+    "identifier": "sub-PG019_ses-20200904T224847",
+    "session_id": "sub-PG019_ses-20200904T224847",
+    "session_description": "Neuropixels recording in context-dependent whisker detection task",
+    "institution": "Brain Mind Institute, EPFL",
+    "lab": "LSENS",
+    "session_start_time": "2020-09-04 22:48:47+02:00",
+    "subject_id": "PG019",
+    "subject_species": "Mus musculus"
+  },
+  "trial_summary": {
+    "start_time": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 695
+    },
+    "stop_time": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 695
+    },
+    "context": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 3,
+      "unique_values": [
+        "go_tone",
+        "nogo_tone",
+        "no_tone"
+      ]
+    },
+    "auditory_stim_frequency": {
+      "dtype": "float64",
+      "n_missing": 137,
+      "n_unique": 2,
+      "unique_values": [
+        "4000.0",
+        "8000.0"
+      ]
+    },
+    "auditory_stim_amplitude": {
+      "dtype": "float64",
+      "n_missing": 137,
+      "n_unique": 1,
+      "unique_values": [
+        "80.0"
+      ]
+    },
+    "auditory_stim_time": {
+      "dtype": "float64",
+      "n_missing": 137,
+      "n_unique": 558
+    },
+    "auditory_stim_duration": {
+      "dtype": "float64",
+      "n_missing": 137,
+      "n_unique": 1,
+      "unique_values": [
+        "0.1"
+      ]
+    },
+    "whisker_stim": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "True",
+        "False"
+      ]
+    },
+    "whisker_stim_amplitude": {
+      "dtype": "float64",
+      "n_missing": 278,
+      "n_unique": 1,
+      "unique_values": [
+        "7.0"
+      ]
+    },
+    "whisker_stim_time": {
+      "dtype": "float64",
+      "n_missing": 291,
+      "n_unique": 404
+    },
+    "whisker_stim_duration": {
+      "dtype": "float64",
+      "n_missing": 278,
+      "n_unique": 1,
+      "unique_values": [
+        "0.01"
+      ]
+    },
+    "opto_stim": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "False"
+      ]
+    },
+    "opto_stim_frequency": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "0.0"
+      ]
+    },
+    "opto_stim_amplitude": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "0.0"
+      ]
+    },
+    "opto_stim_start_time": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "0.0"
+      ]
+    },
+    "opto_stim_stop_time": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "0.0"
+      ]
+    },
+    "lick_flag": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "True",
+        "False"
+      ]
+    },
+    "lick_time": {
+      "dtype": "float64",
+      "n_missing": 596,
+      "n_unique": 99
+    },
+    "early_lick": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "False",
+        "True"
+      ]
+    },
+    "trial_type": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 5,
+      "unique_values": [
+        "1.0",
+        "4.0",
+        "3.0",
+        "5.0",
+        "2.0"
+      ]
+    }
+  },
+  "unit_summary": {
+    "spike_times": {
+      "dtype": "object",
+      "n_missing": 0
+    },
+    "electrodes": {
+      "dtype": "object",
+      "n_missing": 0
+    },
+    "waveform_raw": {
+      "dtype": "object",
+      "n_missing": 0
+    },
+    "ccf_xyz": {
+      "dtype": "object",
+      "n_missing": 0
+    },
+    "ccf_location": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 5,
+      "unique_values": [
+        "supra-callosal cerebral white matter",
+        " Supplemental somatosensory area layer 6a ",
+        " Supplemental somatosensory area layer 5 ",
+        " Supplemental somatosensory area layer 4 ",
+        " Supplemental somatosensory area layer 2/3 "
+      ]
+    },
+    "ccf_depth": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 48
+    },
+    "rsUnits": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "False",
+        "True"
+      ]
+    },
+    "fsUnits": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "True",
+        "False"
+      ]
+    },
+    "spike_width": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 14,
+      "unique_values": [
+        "0.00029999462126643764",
+        "0.00023332914987389593",
+        "0.0006333219782291461",
+        "0.0005666565068366044",
+        "0.0002666618855701668",
+        "0.0004999910354440627",
+        "0.0005999892425328753",
+        "0.0005333237711403336",
+        "0.0007333201853179587",
+        "0.000666654713925417",
+        "0.0006999874496216879",
+        "0.0003333273569627085",
+        "0.00036666009265897933",
+        "0.00019999641417762509"
+      ]
+    },
+    "spike_amplitude": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 75
+    },
+    "rel_y": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 75
+    },
+    "probe_name": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "imec0"
+      ]
+    },
+    "location": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "wS2"
+      ]
+    },
+    "firing_rate": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 75
+    },
+    "spike_count": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 74
+    },
+    "allenccf_area_layer": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 5,
+      "unique_values": [
+        "Nan",
+        "6a",
+        "5",
+        "4",
+        "2/3"
+      ]
+    },
+    "cluster_id": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 75
+    }
+  },
+  "electrode_summary": {
+    "ccf_ap": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 3,
+      "unique_values": [
+        "698.0",
+        "697.0",
+        "696.0"
+      ]
+    },
+    "ccf_dv": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 104
+    },
+    "ccf_ml": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 78
+    },
+    "rel_x": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 4,
+      "unique_values": [
+        "43.0",
+        "11.0",
+        "59.0",
+        "27.0"
+      ]
+    },
+    "rel_y": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 65
+    },
+    "shank": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "1.0"
+      ]
+    },
+    "ccf_location": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 7,
+      "unique_values": [
+        "scwm",
+        "SSs6b",
+        "SSs6a",
+        "SSs5",
+        "SSs4",
+        "SSs2/3",
+        "SSs1"
+      ]
+    },
+    "ccf_full_location": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 7,
+      "unique_values": [
+        "supra-callosal cerebral white matter",
+        "\"Supplemental somatosensory area layer 6b\"",
+        "\"Supplemental somatosensory area layer 6a\"",
+        "\"Supplemental somatosensory area layer 5\"",
+        "\"Supplemental somatosensory area layer 4\"",
+        "\"Supplemental somatosensory area layer 2/3\"",
+        "\"Supplemental somatosensory area layer 1\""
+      ]
+    },
+    "location": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "wS2"
+      ]
+    },
+    "group": {
+      "dtype": "object",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "imec0 pynwb.ecephys.ElectrodeGroup at 0x4615044176\nFields:\n  description: Electrode group for imec0\n  device: imec0 pynwb.device.Device at 0x4615042896\nFields:\n  description: Neuropixels 3B2\n  manufacturer: imec\n\n  location: wS2\n"
+      ]
+    },
+    "group_name": {
+      "dtype": "str",
+      "n_missing": 0,
+      "n_unique": 1,
+      "unique_values": [
+        "imec0_shank1"
+      ]
+    },
+    "channel_name": {
+      "dtype": "float64",
+      "n_missing": 0,
+      "n_unique": 130
+    },
+    "good_channel": {
+      "dtype": "bool",
+      "n_missing": 0,
+      "n_unique": 2,
+      "unique_values": [
+        "True",
+        "False"
+      ]
+    }
+  },
+  "candidate_trial_columns": {
+    "Go / Nogo / context / tone": [
+      "context",
+      "auditory_stim_frequency",
+      "auditory_stim_amplitude",
+      "auditory_stim_time",
+      "auditory_stim_duration"
+    ],
+    "Whisker / stimulus": [
+      "auditory_stim_frequency",
+      "auditory_stim_amplitude",
+      "auditory_stim_time",
+      "auditory_stim_duration",
+      "whisker_stim",
+      "whisker_stim_amplitude",
+      "whisker_stim_time",
+      "whisker_stim_duration",
+      "opto_stim",
+      "opto_stim_frequency",
+      "opto_stim_amplitude",
+      "opto_stim_start_time",
+      "opto_stim_stop_time"
+    ],
+    "Licking / response": [
+      "lick_flag",
+      "lick_time",
+      "early_lick"
+    ],
+    "Hit / Miss / outcome": [
+      "trial_type"
+    ],
+    "Movement / quiet trial": [
+      "whisker_stim",
+      "whisker_stim_amplitude",
+      "whisker_stim_time",
+      "whisker_stim_duration"
+    ]
+  },
+  "region_summary": {
+    "unit_region_column": "location",
+    "electrode_region_column": "location",
+    "regions": [
+      "wS2"
+    ],
+    "units_per_region": {
+      "wS2": 75
+    }
+  },
+  "processing_objects": [
+    {
+      "module": "behavior",
+      "interface": "BehavioralEvents",
+      "class": "BehavioralEvents"
+    },
+    {
+      "module": "behavior",
+      "interface": "BehavioralTimeSeries",
+      "class": "BehavioralTimeSeries"
+    }
+  ],
+  "acquisition_objects": [],
+  "candidate_continuous_signals": []
+}
