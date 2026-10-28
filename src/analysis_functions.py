@@ -3,13 +3,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import butter, sosfiltfilt
 
-# create function that accepts trial table (one row per neuron)
-# and 2 subpopulations names (A and B) u want to analyze, extracts the 
-# spike times for each neuron of interest (belonging to the 
-# subpopulation), bins them, and computes the stPR for each neuron 
-# in A with respect to the population in B (optionally plots), then 
-# returns the coupling strength and delay for each neuron in A 
-# plotted in a histogram.
+# create function that accepts trial table (one row per neuron), let's 
+# u select the trial you want to analyze, and two 2 subpopulations 
+# names A and B (eg. layer1ALM and layer 6wM2), extracts the spike times 
+# for each neuron of interest (belonging to the subpopulation), bins them, 
+# and computes the stPR for each neuron in A with respect to the population
+# in B (optionally plots), then returns the coupling strength and delay 
+# for each neuron in A plotted in a histogram (optionally).
 
 def bin_spikes(spike_times, duration_ms=800, bin_size_ms=1):
     """
@@ -35,9 +35,14 @@ def bin_spikes(spike_times, duration_ms=800, bin_size_ms=1):
 
 
 def compute_stpr(target_activity, population_activity,
-                 max_lag_ms=100, bin_size_ms=1):
+                 max_lag_ms=100, bin_size_ms=1,
+                 plot_stpr=False, plot_activity=False):
     """
     Compute the spike-triggered population rate (stPR) profile.
+
+    Optional plots:
+        plot_stpr: Plot stPR against time lag.
+        plot_activity: Plot target neuron spikes above population activity.
 
     Args:
         target_activity : 1D array
@@ -49,6 +54,10 @@ def compute_stpr(target_activity, population_activity,
             Maximum absolute time lag.
         bin_size_ms : float
             Duration of each time bin in milliseconds.
+        plot_stpr : bool
+            Whether to plot the stPR profile.
+        plot_activity : bool
+            Whether to plot the target and population activity.
 
     Returns:
         lags_ms : ndarray
@@ -121,6 +130,55 @@ def compute_stpr(target_activity, population_activity,
         stpr[k] = np.sum(
             spike_weights * population_values
         ) / (spike_weights.sum() * denominator)
+
+        # Optional plot 1: stPR profile
+        if plot_stpr:
+            plt.figure(figsize=(8, 4))
+            plt.plot(lags_ms, stpr)
+            plt.axvline(0, linestyle="--", color="black",
+                        label="Zero lag")
+            plt.xlabel("Time lag (ms)")
+            plt.ylabel("stPR")
+            plt.title("Spike-triggered population rate")
+            plt.legend()
+            plt.tight_layout()
+            plt.show()
+
+        # Optional plot 2: target and population activity
+        if plot_activity:
+            time_ms = np.arange(len(target_activity)) * bin_size_ms
+
+            fig, axes = plt.subplots(
+                2, 1,
+                figsize=(12, 5),
+                sharex=True,
+                gridspec_kw={"height_ratios": [2, 1]}
+            )
+
+            for bin_idx in spike_bins:
+                spike_count = int(target_activity[bin_idx])
+
+                # Plot one vertical mark per spike
+                axes[0].vlines(
+                    time_ms[bin_idx],
+                    0,
+                    spike_count,
+                    linewidth=1
+                )
+
+            axes[0].set_ylabel("Target neuron")
+            axes[0].set_yticks([])
+            axes[0].set_title("Target spikes and population activity relative to its baseline")
+
+            # Bottom: population activity
+            axes[1].plot(time_ms, centered_population)
+            axes[1].axhline(0, linestyle="--", color="gray",
+                            linewidth=0.8)
+            axes[1].set_xlabel("Time (ms)")
+            axes[1].set_ylabel("Population rate")
+
+            plt.tight_layout()
+            plt.show()
 
     return lags_ms, stpr
 
