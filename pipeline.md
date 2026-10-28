@@ -79,7 +79,7 @@ Test the Hit–Miss difference directly; a significant result in one condition a
 
 Start with one session as a proof of concept. If the analysis is extended to multiple sessions or animals, account for the fact that neurons recorded in the same session are not independent biological replicates.
 
-## 6. Couplind delay
+## 6. Couplind delays
 
 The coupling delay of each neuron is the center of mass calculated from the low-passed filtered coupling profile, whose formula is:
 
