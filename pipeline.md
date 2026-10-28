@@ -47,7 +47,7 @@ where:
 **Extract two measures for each neuron:**
 
 - **Coupling strength:** the stPR value at zero lag, (c\_{i,0}).
-- **Coupling delay:** the centre of mass of the coupling profile, following the paper's definition. Negative delay means the neuron leads the population; positive delay means it follows.
+- **Coupling delay:** the centre of mass of the low-passed coupling profile, following the paper's definition. Negative delay means the neuron leads the population; positive delay means it follows (see Section [Coupling delay](#6-plot-coupling-delays)).
 
 Summarize coupling strength across neurons using the median.&#x20;
 
@@ -78,6 +78,20 @@ Compare the same coupling measures between Hit and Miss trials.
 Test the Hit–Miss difference directly; a significant result in one condition and a nonsignificant result in the other does not by itself establish a significant difference.
 
 Start with one session as a proof of concept. If the analysis is extended to multiple sessions or animals, account for the fact that neurons recorded in the same session are not independent biological replicates.
+
+## 6. Couplind delay
+
+The coupling delay of each neuron is the center of mass calculated from the low-passed filtered coupling profile, whose formula is:
+
+$$
+d =
+\frac{\sum^{t_2}_{t=t_1} F(t)*t}{\sum^{t_2}_{t=t_1} F(t)}
+$$
+
+where, $$F(t)$$ is the filtered profile normalized between 0 and 1, and $$t$$ is the lag in milliseconds.
+- Negative delay: the neuron leads the population.
+- Positive delay: the neuron follows the population.
+- Delay near zero: the profile's centre of mass is near zero lag.
 
 ## References
 

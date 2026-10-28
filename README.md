@@ -3,7 +3,11 @@
 Hi guys!!
 
 To use the notebooks create ur own data folder in the repo and add the NWB files to it. 
-For the first notebook I used: sub-PG084_ses-20221207T192711-processed-behavior.nwb
+For the first notebook I used: 
+
+sub-PG084_ses-20221207T192711-processed-behavior.nwb
+
+
 You can download it from here: 
 [dataset](https://sv-open.epfl.ch/lsens-public/BIO493/Ghaderi%20et%20al%202026/2026_Ghaderi_NCOMMS_Data_Code_Python/data_electrophysiology/)
 
