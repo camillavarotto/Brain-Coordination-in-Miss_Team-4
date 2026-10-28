@@ -4,13 +4,13 @@
 
 - Count the number of Hit and Miss trials.
 - Check the number of neurons recorded in ALM and wM2, and their firing rates.
-- Exclude invalid trials according to the Ghaderi methods (e.g., early licks or movement during the last 200 ms, ONLY QUIET TRIALS).
+- Exclude invalid trials according to the Ghaderi methods (e.g., early licks).
 
 ## 2. Define the analysis window
 
-Start with the **last 200 ms of the delay period in quiet trials**.
+Start with the **last 800 ms of the delay period in quiet trials**.
 
-Later, test other windows (e.g., 300–900 ms) to investigate whether the results depend on the selected time period.
+Later, test other windows (e.g., last 200 ms) to investigate whether the results depend on the selected time period.
 
 ## 3. Calculate spike-triggered population rate (stPR) for cross-area coupling
 
