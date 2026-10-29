@@ -3,3 +3,4 @@ panda
 pynwb
 jupyter
 matplotlib
+scipy.signals
