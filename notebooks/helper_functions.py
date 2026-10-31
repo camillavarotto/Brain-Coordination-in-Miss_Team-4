@@ -325,3 +325,25 @@ def save_preprocessed_spike_data(output_dir, filename, spike_times, spike_cluste
     )
     print(f"Saved preprocessing outputs to: {output_dir}")
 
+
+def calculate_median_mad_threshold(values):
+    """
+    Calculate the baseline median + one median absolute deviation.
+
+    Missing samples are ignored when estimating the threshold.
+    """
+
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+
+    if len(values) == 0:
+        return np.nan
+
+    baseline_median = np.median(values)
+
+    mad = np.median(
+        np.abs(values - baseline_median)
+    )
+
+    return baseline_median + mad
+
