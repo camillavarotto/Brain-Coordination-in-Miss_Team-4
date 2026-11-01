@@ -17,14 +17,14 @@ def load_data(data_folder_path, filename):
         units = nwbfile.units
         trials = nwbfile.trials
 
-        spike_clusters = []
-        spike_times = []
+        spike_clusters = []  # which neuron produced each spike
+        spike_times = []     # timestamp of each spike (s)
 
         # clusters table
         cluster_df = pd.DataFrame(columns=("neuron_index", "area", "excitatory", "depth", "cluster", "firing_rate"))
         df_entry = pd.DataFrame(columns=cluster_df.columns)
         local_index_neuron = 0
-        for neuron in units:
+        for neuron in units:  # filters before retaining a neuron (rs = regular spiking, fs = fast spiking)
             if (not neuron['rsUnits'].values[0] and not neuron['fsUnits'].values[0]): # ignore non-excitatory/inhibitory unit
                 continue
             if (not filter_area(neuron)): # skip units with misaligned target location and recorded ccf location
@@ -37,6 +37,7 @@ def load_data(data_folder_path, filename):
             df_entry['cluster'] = neuron['cluster_id'].values[0]
             df_entry['firing_rate'] = neuron['firing_rate'].values[0]
 
+            # builds the spike arrays
             spike_clusters.append(np.ones_like(neuron.spike_times.values[0]) * local_index_neuron)
             spike_times.append(neuron.spike_times.values[0])
             local_index_neuron += 1
@@ -69,7 +70,7 @@ def load_data(data_folder_path, filename):
         behavior_df['snout'] = snout_angle.data
         behavior_df['time'] = behavior_time
 
-        behavior_df = behavior_df.fillna(0)
+        behavior_df = behavior_df.fillna(0)  # replaces missing behavioural measurements with 0
 
         # trials table
         trial_df = pd.DataFrame(columns=("trial_number", "audio_cue", "audio_frequency", "whisker_stim", "trial_type", "lick", "lick_time", "early_lick", "trial_onset"))
@@ -88,9 +89,11 @@ def load_data(data_folder_path, filename):
 
             # add entry to trial_df
             trial_df = pd.concat([trial_df, df_entry], ignore_index=True)
-        trial_df = trial_df.fillna(0)
+        trial_df = trial_df.fillna(0)  # replaces missing values with 0
     return spike_times, spike_clusters, cluster_df, behavior_df, trial_df
 
+# would be useful for analysis functions - it converts spike timestamps into binned spikes
+# note: uses timestamps from the beginning of the recording (not the trial onset)
 def get_raster(spike_times, spike_clusters, dt): # Time x Neurons
     spike_clusters = spike_clusters.astype(int)
     data = np.ones_like(spike_clusters).astype(int)
@@ -102,6 +105,8 @@ def get_raster(spike_times, spike_clusters, dt): # Time x Neurons
     )
     return raster
 
+
+# extracts neural activity around each trial onset
 def get_trial_spikes(spikes_raster, trial_df, dt, initial_window=0.2, final_window=2.): # Trial x Neurons x Time
     _trial_length = int(2 // dt) # 2 seconds per trial
     _initial_window = int(initial_window // dt)
@@ -121,6 +126,7 @@ def get_trial_spikes(spikes_raster, trial_df, dt, initial_window=0.2, final_wind
 
     return trial_spikes
 
+# extracts behavioural activity around each trial onset
 def get_trial_behavior(behavior_df, trial_df, dt_behavior, initial_window=0.2, final_window=2.): # Trial x Behaviours x Time
     _trial_length = int(2 // dt_behavior) # 2 seconds per trial
     _initial_window = int(initial_window // dt_behavior)
@@ -143,6 +149,7 @@ def get_trial_behavior(behavior_df, trial_df, dt_behavior, initial_window=0.2, f
 
     return trial_behavior, behavior_keys
 
+# used in load_data - checks whether anatomical classification of neuron is same as its CCF location
 def filter_area(neuron):
     """ Filter units by brain area
         Args:
