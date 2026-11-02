@@ -4,3 +4,4 @@ pynwb
 jupyter
 matplotlib
 scipy
+IPython

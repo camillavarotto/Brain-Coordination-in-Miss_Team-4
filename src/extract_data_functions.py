@@ -2,54 +2,56 @@
 # PROJECT DATA PREPARATION
 # ALM-wM2 COORDINATION DURING HIT AND MISS TRIALS
 # ============================================================
-
+import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from pynwb import NWBHDF5IO, NWBFile
 from scipy.sparse import csr_matrix
 from scipy.stats import mode
-import os
+from helper_functions import *
 
 
 def preprocess_data(data_folder_path, filename,
                    window_start=0.2, window_end=1.0,
-                   areas=("ALM", "wM2")):
+                   areas=("ALM", "wM2"), trial_type=1):
     """
     Preprocess NWB data for trial-by-trial ALM/wM2 neural activity analysis.
 
-    Parameters
-    ----------
-    data_folder_path : str
-        Path to the folder containing the NWB file.
+    Args:
+        data_folder_path : str
+            Path to the folder containing the NWB file.
 
-    filename : str
-        NWB filename without the '.nwb' extension.
+        filename : str
+            NWB filename without the '.nwb' extension.
 
-    window_start : float, default=0.2
-        Start of the analysis window in seconds relative to trial onset.
-        Default: 0.2 s (200 ms after tone onset).
+        window_start : float, default=0.2
+            Start of the analysis window in seconds relative to trial onset.
+            Default: 0.2 s (200 ms after tone onset).
 
-    window_end : float, default=1.0
-        End of the analysis window in seconds relative to trial onset.
-        Default: 1.0 s (end of the 1-second delay period).
+        window_end : float, default=1.0
+            End of the analysis window in seconds relative to trial onset.
+            Default: 1.0 s (end of the 1-second delay period).
 
-    areas : str or tuple/list of str, default=("ALM", "wM2")
-        Brain areas for which to extract spike data.
-        Can be a single area (e.g. "ALM") or multiple areas
-        (e.g. ["ALM", "wM2", "wS2"]).
+        areas : str or tuple/list of str, default=("ALM", "wM2")
+            Brain areas for which to extract spike data.
+            Can be a single area (e.g. "ALM") or multiple areas
+            (e.g. ["ALM", "wM2", "wS2"]).
 
-    Returns
-    -------
-    dict
-        Dictionary containing:
-        - Original spike timestamps and neuron IDs.
-        - Chronologically sorted spike timestamps and neuron IDs.
-        - Neuron metadata (cluster_df).
-        - Behaviour data (behavior_df).
-        - Valid Hit and Miss trial tables.
-        - Trial-by-trial extracted spike data.
-        - Neuron IDs belonging to each selected brain area.
+        trial_type : int, default=1
+            Trial type to include in the analysis.
+            1 = Go-tone + Whisker trials (default).
+
+    Returns:
+        dict
+            Dictionary containing:
+            - Original spike timestamps and neuron IDs.
+            - Chronologically sorted spike timestamps and neuron IDs.
+            - Neuron metadata (cluster_df).
+            - Behaviour data (behavior_df).
+            - Valid Hit and Miss trial tables.
+            - Trial-by-trial extracted spike data.
+            - Neuron IDs belonging to each selected brain area.
 
     Notes
     -----
@@ -121,7 +123,7 @@ def preprocess_data(data_folder_path, filename,
 
     # Trial type 1 corresponds to Go-tone + Whisker trials.
     trials_type1 = trial_df[
-        trial_df["trial_type"] == 1
+        trial_df["trial_type"] == trial_type
     ].copy()
 
 
@@ -170,7 +172,7 @@ def preprocess_data(data_folder_path, filename,
     # 7. ORGANISE SPIKE TIMESTAMPS
     # ==========================================
 
-    # Check that every spike has a corresponding neuron ID.
+    # Check that every spike array has a corresponding neuron ID.
     if len(spike_times) != len(spike_clusters):
         raise ValueError(
             "spike_times and spike_clusters must have the same length."
@@ -190,7 +192,7 @@ def preprocess_data(data_folder_path, filename,
     # Sort all spikes chronologically.
     # Apply the same sorting order to spike_clusters so that
     # every spike remains associated with its original neuron.
-    sort_idx = np.argsort(spike_times, kind="stable")
+    # sort_idx = np.argsort(spike_times, kind="stable")
 
     sorted_spike_times = spike_times[sort_idx]
     sorted_spike_clusters = spike_clusters[sort_idx]
@@ -354,149 +356,3 @@ def preprocess_data(data_folder_path, filename,
         # Selected brain areas
         "areas": areas
     }
-
-
-
-
-
-def load_data(data_folder_path, filename):
-    load_path = data_folder_path
-    nwb_filename = filename + '.nwb'
-    nwb_path = os.path.join(load_path, nwb_filename)
-
-    with NWBHDF5IO(nwb_path, 'r') as io:
-        nwbfile = io.read()
-
-        units = nwbfile.units
-        trials = nwbfile.trials
-
-        spike_clusters = []  # which neuron produced each spike
-        spike_times = []     # timestamp of each spike (s)
-
-        # clusters table
-        cluster_df = pd.DataFrame(columns=("neuron_index", "area", "excitatory", "depth", "cluster", "firing_rate"))
-        df_entry = pd.DataFrame(columns=cluster_df.columns)
-        local_index_neuron = 0
-        for neuron in units:  # filters before retaining a neuron (rs = regular spiking, fs = fast spiking)
-            if (not neuron['rsUnits'].values[0] and not neuron['fsUnits'].values[0]): # ignore non-excitatory/inhibitory unit
-                continue
-            if (not filter_area(neuron)): # skip units with misaligned target location and recorded ccf location
-                continue
-            excitatory = neuron['rsUnits'].values[0]
-            df_entry['neuron_index'] = neuron.index
-            df_entry['excitatory'] = [excitatory]
-            df_entry['area'] = neuron['location'].values[0]
-            df_entry['depth'] = neuron['allenccf_area_layer'].values[0]
-            df_entry['cluster'] = neuron['cluster_id'].values[0]
-            df_entry['firing_rate'] = neuron['firing_rate'].values[0]
-
-            # builds the spike arrays
-            spike_clusters.append(np.ones_like(neuron.spike_times.values[0]) * local_index_neuron)
-            spike_times.append(neuron.spike_times.values[0])
-            local_index_neuron += 1
-
-            cluster_df = pd.concat([cluster_df, df_entry], ignore_index=True)
-        spike_clusters = np.concatenate(spike_clusters)
-        spike_times = np.concatenate(spike_times)
-
-        # behaviours table
-        jaw_coord = nwbfile.processing['behavior']['BehavioralTimeSeries']['Jaw_Coordinate']
-        whisker_angle = nwbfile.processing['behavior']['BehavioralTimeSeries']['C2Whisker_Angle']
-        snout_angle = nwbfile.processing['behavior']['BehavioralTimeSeries']['Snout_Angle']
-        tongue_coord = nwbfile.processing['behavior']['BehavioralTimeSeries']['Tongue_Coordinate']
-        behavior_time = jaw_coord.timestamps[:]
-
-        jaw_coord_x = jaw_coord.data[:, 0][~np.isnan(jaw_coord.data[:, 0])]
-        jaw_coord_y = jaw_coord.data[:, 1][~np.isnan(jaw_coord.data[:, 1])]
-        jaw_closed_coord = np.squeeze(np.array([mode(jaw_coord_x)[0], mode(jaw_coord_y)[0]]))
-        jaw_trace = np.linalg.norm(jaw_coord.data - jaw_closed_coord, axis=1)
-
-        tongue_coord_x = tongue_coord.data[:, 0][~np.isnan(tongue_coord.data[:, 0])]
-        tongue_coord_y = tongue_coord.data[:, 1][~np.isnan(tongue_coord.data[:, 1])]
-        tongue_closed_coord = np.squeeze(np.array([mode(tongue_coord_x)[0], mode(tongue_coord_y)[0]]))
-        tongue_trace = np.linalg.norm(tongue_coord.data - tongue_closed_coord, axis=1)
-
-        behavior_df = pd.DataFrame(columns=("jaw", "whisker", "tongue", "snout"))
-        behavior_df['jaw'] = jaw_trace
-        behavior_df['whisker'] = whisker_angle.data
-        behavior_df['tongue'] = tongue_trace
-        behavior_df['snout'] = snout_angle.data
-        behavior_df['time'] = behavior_time
-
-        behavior_df = behavior_df.fillna(0)  # replaces missing behavioural measurements with 0
-
-        # trials table
-        trial_df = pd.DataFrame(columns=("trial_number", "audio_cue", "audio_frequency", "whisker_stim", "trial_type", "lick", "lick_time", "early_lick", "trial_onset"))
-        df_entry = pd.DataFrame(columns=trial_df.columns)
-        for trial in trials:
-            # trial information
-            df_entry['trial_number'] = trial.index
-            df_entry['audio_cue'] = trial['context'].values[0]
-            df_entry['audio_frequency'] = trial['auditory_stim_frequency'].values[0]
-            df_entry['whisker_stim'] = trial['whisker_stim'].values[0]
-            df_entry['trial_type'] = trial['trial_type'].values[0]
-            df_entry['lick'] = trial['lick_flag'].values[0]
-            df_entry['lick_time'] = trial['lick_time'].values[0]
-            df_entry['early_lick'] = trial['early_lick'].values[0]
-            df_entry['trial_onset'] = trial['start_time'].values[0]
-
-            # add entry to trial_df
-            trial_df = pd.concat([trial_df, df_entry], ignore_index=True)
-        trial_df = trial_df.fillna(0)  # replaces missing values with 0
-    return spike_times, spike_clusters, cluster_df, behavior_df, trial_df
-
-
-
-# used in load_data - checks whether anatomical classification of neuron is same as its CCF location
-def filter_area(neuron):
-    """ Filter units by brain area
-        Args:
-            neuron (pd.Series): DataFrame row containing the unit information
-        Returns:
-            valid (bool): validity of the unit area
-    """
-    location = neuron['location'].values[0]
-    ccf_loc = neuron['ccf_location'].values[0]
-
-    if location == 'unassigned_area':
-        return False
-    elif location == 'A1': # equivalent to the area list
-        splits = ccf_loc.split(' ')
-
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[2] == "auditory"
-    elif location == 'wS1': # equivalent to the area list
-        splits = ccf_loc.split(' ')
-
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[2] == "somatosensory"
-    elif location == 'wS2': # equivalent to the area list
-        splits = ccf_loc.split(' ')
-
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[1] == "Supplemental"
-    elif location == 'wM2': # equivalent to the area list
-        splits = ccf_loc.split(' ')
-
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[1] != "Prelimbic"
-    elif location == 'ALM': # equivalent to the area list
-        splits = ccf_loc.split(' ')
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[2] == "motor"
-    elif location == 'tjM1': # no area list to compare to
-        splits = ccf_loc.split(' ')
-        if len(splits) < 3:
-            return False
-        else:
-            return splits[2] == "motor"

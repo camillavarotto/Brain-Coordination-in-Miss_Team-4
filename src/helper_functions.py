@@ -222,6 +222,7 @@ def validate_spikes(spike_times, spike_clusters, neurons):
     order = np.argsort(spike_times)
     return spike_times[order], spike_clusters[order]
 
+
 def prepare_trial_metadata(trials):
     """Add basic QC flags; does not infer Hit/Miss or quiet-trial labels."""
     out = trials.copy()
@@ -346,4 +347,3 @@ def calculate_median_mad_threshold(values):
     )
 
     return baseline_median + mad
-

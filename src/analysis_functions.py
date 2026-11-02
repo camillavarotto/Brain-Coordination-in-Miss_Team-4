@@ -45,20 +45,19 @@ def analyze_trial_coupling(
             If True, plot the distribution of coupling delays across
             neurons in subpopulation A. Default is True.
 
-    Returns
-    -------
-    results : dict
-        Dictionary containing:
-        - 'trial_id': ID of the analyzed trial.
-        - 'subpopulation_A': Name or identifier of subpopulation A.
-        - 'subpopulation_B': Name or identifier of subpopulation B.
-        - 'neuron_results': List of dictionaries, one per neuron
-        in subpopulation A, containing its ID, coupling strength,
-        coupling delay, lags, stPR and filtered stPR.
-        - 'median_coupling_strength': Median coupling strength
-        across neurons in subpopulation A.
-        - 'coupling_delays_ms': Array of coupling delays for
-        neurons in subpopulation A, in milliseconds.
+    Returns:
+        results : dict
+            Dictionary containing:
+            - 'trial_id': ID of the analyzed trial.
+            - 'subpopulation_A': Name or identifier of subpopulation A.
+            - 'subpopulation_B': Name or identifier of subpopulation B.
+            - 'neuron_results': List of dictionaries, one per neuron
+            in subpopulation A, containing its ID, coupling strength,
+            coupling delay, lags, stPR and filtered stPR.
+            - 'median_coupling_strength': Median coupling strength
+            across neurons in subpopulation A.
+            - 'coupling_delays_ms': Array of coupling delays for
+            neurons in subpopulation A, in milliseconds.
     """
 
     # 1. Select the requested trial
