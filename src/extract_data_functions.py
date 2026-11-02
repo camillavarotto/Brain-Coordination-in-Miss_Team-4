@@ -292,6 +292,18 @@ def preprocess_data(data_folder_path, filename,
                 neuron_ids[area_mask]
             )
 
+    # 11. CREATE SPIKE TENSORS
+
+    duration_ms = (window_end - window_start) * 1000
+
+    spike_data = _create_spike_tensors(
+        trial_spikes=trial_spikes,
+        area_neuron_ids=area_neuron_ids,
+        cluster_df=cluster_df,
+        areas=areas,
+        duration_ms=duration_ms,
+        bin_size_ms=1
+    )
 
     # ==========================================
     # 11. PRINT PREPROCESSING SUMMARY
@@ -354,5 +366,256 @@ def preprocess_data(data_folder_path, filename,
         "area_neuron_ids": area_neuron_ids,
 
         # Selected brain areas
-        "areas": areas
+        "areas": areas,
+
+        "spike_data": spike_data
     }
+
+
+
+def _create_spike_tensors(
+    trial_spikes,
+    area_neuron_ids,
+    cluster_df,
+    areas,
+    duration_ms=800,
+    bin_size_ms=1
+):
+    """
+    Create spike-count tensors for each condition and brain area.
+
+    Tensor dimensions:
+        (trials, neurons, time_bins)
+
+    Each value represents the number of spikes in one time bin.
+    """
+
+    n_bins = int(duration_ms / bin_size_ms)
+
+    spike_tensors = {}
+    trial_numbers = {}
+
+    for condition in ["Hit", "Miss"]:
+
+        # Select trials belonging to this condition
+        trials = [
+            trial for trial in trial_spikes
+            if (
+                (condition == "Hit" and trial["lick"] == True)
+                or
+                (condition == "Miss" and trial["lick"] == False)
+            )
+        ]
+
+        spike_tensors[condition] = {}
+
+        trial_numbers[condition] = [
+            trial["trial_number"] for trial in trials
+        ]
+
+        for area in areas:
+
+            area_key = area.lower()
+
+            # All neurons belonging to this brain area
+            all_neurons = area_neuron_ids[area]
+            n_neurons = len(all_neurons)
+
+            # Map original local neuron IDs to tensor row indices
+            neuron_to_row = np.full(len(cluster_df), -1, dtype=int)
+            neuron_to_row[all_neurons] = np.arange(n_neurons)
+
+            # Initialise tensor with zeros
+            tensor = np.zeros(
+                (len(trials), n_neurons, n_bins),
+                dtype=np.uint16
+            )
+
+            # Fill tensor for each trial
+            for trial_idx, trial in enumerate(trials):
+
+                spike_times_ms = (
+                    trial[f"{area_key}_spike_times"] * 1000
+                )
+
+                neuron_ids = (
+                    trial[f"{area_key}_neuron_ids"].astype(int)
+                )
+
+                # Convert spike times into time-bin indices
+                time_bins = np.floor(
+                    spike_times_ms / bin_size_ms
+                ).astype(int)
+
+                # Keep valid time and neuron indices
+                valid = (
+                    (time_bins >= 0)
+                    & (time_bins < n_bins)
+                    & (neuron_ids >= 0)
+                    & (neuron_ids < len(neuron_to_row))
+                )
+
+                row_indices = neuron_to_row[neuron_ids[valid]]
+                valid_rows = row_indices >= 0
+
+                # Add spike counts to the tensor
+                np.add.at(
+                    tensor[trial_idx],
+                    (row_indices[valid_rows], time_bins[valid][valid_rows]),
+                    1
+                )
+
+            spike_tensors[condition][area] = tensor
+
+    return {
+        "tensors": spike_tensors,
+        "trial_numbers": trial_numbers,
+        "areas": areas,
+        "duration_ms": duration_ms,
+        "bin_size_ms": bin_size_ms
+    }
+
+
+
+
+def load_data(data_folder_path, filename):
+    load_path = data_folder_path
+    nwb_filename = filename + '.nwb'
+    nwb_path = os.path.join(load_path, nwb_filename)
+
+    with NWBHDF5IO(nwb_path, 'r') as io:
+        nwbfile = io.read()
+
+        units = nwbfile.units
+        trials = nwbfile.trials
+
+        spike_clusters = []  # which neuron produced each spike
+        spike_times = []     # timestamp of each spike (s)
+
+        # clusters table
+        cluster_df = pd.DataFrame(columns=("neuron_index", "area", "excitatory", "depth", "cluster", "firing_rate"))
+        df_entry = pd.DataFrame(columns=cluster_df.columns)
+        local_index_neuron = 0
+        for neuron in units:  # filters before retaining a neuron (rs = regular spiking, fs = fast spiking)
+            if (not neuron['rsUnits'].values[0] and not neuron['fsUnits'].values[0]): # ignore non-excitatory/inhibitory unit
+                continue
+            if (not filter_area(neuron)): # skip units with misaligned target location and recorded ccf location
+                continue
+            excitatory = neuron['rsUnits'].values[0]
+            df_entry['neuron_index'] = neuron.index
+            df_entry['excitatory'] = [excitatory]
+            df_entry['area'] = neuron['location'].values[0]
+            df_entry['depth'] = neuron['allenccf_area_layer'].values[0]
+            df_entry['cluster'] = neuron['cluster_id'].values[0]
+            df_entry['firing_rate'] = neuron['firing_rate'].values[0]
+
+            # builds the spike arrays
+            spike_clusters.append(np.ones_like(neuron.spike_times.values[0]) * local_index_neuron)
+            spike_times.append(neuron.spike_times.values[0])
+            local_index_neuron += 1
+
+            cluster_df = pd.concat([cluster_df, df_entry], ignore_index=True)
+        spike_clusters = np.concatenate(spike_clusters)
+        spike_times = np.concatenate(spike_times)
+
+        # behaviours table
+        jaw_coord = nwbfile.processing['behavior']['BehavioralTimeSeries']['Jaw_Coordinate']
+        whisker_angle = nwbfile.processing['behavior']['BehavioralTimeSeries']['C2Whisker_Angle']
+        snout_angle = nwbfile.processing['behavior']['BehavioralTimeSeries']['Snout_Angle']
+        tongue_coord = nwbfile.processing['behavior']['BehavioralTimeSeries']['Tongue_Coordinate']
+        behavior_time = jaw_coord.timestamps[:]
+
+        jaw_coord_x = jaw_coord.data[:, 0][~np.isnan(jaw_coord.data[:, 0])]
+        jaw_coord_y = jaw_coord.data[:, 1][~np.isnan(jaw_coord.data[:, 1])]
+        jaw_closed_coord = np.squeeze(np.array([mode(jaw_coord_x)[0], mode(jaw_coord_y)[0]]))
+        jaw_trace = np.linalg.norm(jaw_coord.data - jaw_closed_coord, axis=1)
+
+        tongue_coord_x = tongue_coord.data[:, 0][~np.isnan(tongue_coord.data[:, 0])]
+        tongue_coord_y = tongue_coord.data[:, 1][~np.isnan(tongue_coord.data[:, 1])]
+        tongue_closed_coord = np.squeeze(np.array([mode(tongue_coord_x)[0], mode(tongue_coord_y)[0]]))
+        tongue_trace = np.linalg.norm(tongue_coord.data - tongue_closed_coord, axis=1)
+
+        behavior_df = pd.DataFrame(columns=("jaw", "whisker", "tongue", "snout"))
+        behavior_df['jaw'] = jaw_trace
+        behavior_df['whisker'] = whisker_angle.data
+        behavior_df['tongue'] = tongue_trace
+        behavior_df['snout'] = snout_angle.data
+        behavior_df['time'] = behavior_time
+
+        behavior_df = behavior_df.fillna(0)  # replaces missing behavioural measurements with 0
+
+        # trials table
+        trial_df = pd.DataFrame(columns=("trial_number", "audio_cue", "audio_frequency", "whisker_stim", "trial_type", "lick", "lick_time", "early_lick", "trial_onset"))
+        df_entry = pd.DataFrame(columns=trial_df.columns)
+        for trial in trials:
+            # trial information
+            df_entry['trial_number'] = trial.index
+            df_entry['audio_cue'] = trial['context'].values[0]
+            df_entry['audio_frequency'] = trial['auditory_stim_frequency'].values[0]
+            df_entry['whisker_stim'] = trial['whisker_stim'].values[0]
+            df_entry['trial_type'] = trial['trial_type'].values[0]
+            df_entry['lick'] = trial['lick_flag'].values[0]
+            df_entry['lick_time'] = trial['lick_time'].values[0]
+            df_entry['early_lick'] = trial['early_lick'].values[0]
+            df_entry['trial_onset'] = trial['start_time'].values[0]
+
+            # add entry to trial_df
+            trial_df = pd.concat([trial_df, df_entry], ignore_index=True)
+        trial_df = trial_df.fillna(0)  # replaces missing values with 0
+    return spike_times, spike_clusters, cluster_df, behavior_df, trial_df
+
+
+
+# used in load_data - checks whether anatomical classification of neuron is same as its CCF location
+def filter_area(neuron):
+    """ Filter units by brain area
+        Args:
+            neuron (pd.Series): DataFrame row containing the unit information
+        Returns:
+            valid (bool): validity of the unit area
+    """
+    location = neuron['location'].values[0]
+    ccf_loc = neuron['ccf_location'].values[0]
+
+    if location == 'unassigned_area':
+        return False
+    elif location == 'A1': # equivalent to the area list
+        splits = ccf_loc.split(' ')
+
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[2] == "auditory"
+    elif location == 'wS1': # equivalent to the area list
+        splits = ccf_loc.split(' ')
+
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[2] == "somatosensory"
+    elif location == 'wS2': # equivalent to the area list
+        splits = ccf_loc.split(' ')
+
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[1] == "Supplemental"
+    elif location == 'wM2': # equivalent to the area list
+        splits = ccf_loc.split(' ')
+
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[1] != "Prelimbic"
+    elif location == 'ALM': # equivalent to the area list
+        splits = ccf_loc.split(' ')
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[2] == "motor"
+    elif location == 'tjM1': # no area list to compare to
+        splits = ccf_loc.split(' ')
+        if len(splits) < 3:
+            return False
+        else:
+            return splits[2] == "motor"
