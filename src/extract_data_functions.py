@@ -192,8 +192,8 @@ def preprocess_data(data_folder_path, filename,
     # Sort all spikes chronologically.
     # Apply the same sorting order to spike_clusters so that
     # every spike remains associated with its original neuron.
-    # sort_idx = np.argsort(spike_times, kind="stable")
-
+    
+    sort_idx = np.argsort(spike_times, kind="stable")
     sorted_spike_times = spike_times[sort_idx]
     sorted_spike_clusters = spike_clusters[sort_idx]
 
@@ -393,7 +393,11 @@ def _create_spike_tensors(
     n_bins = int(duration_ms / bin_size_ms)
 
     spike_tensors = {}
+    depth_tensors = {}
     trial_numbers = {}
+
+    # Available anatomical layers in the dataset
+    available_depths = ["1", "2/3", "4", "5", "6a", "6b"]
 
     for condition in ["Hit", "Miss"]:
 
@@ -408,6 +412,7 @@ def _create_spike_tensors(
         ]
 
         spike_tensors[condition] = {}
+        depth_tensors[condition] = {}
 
         trial_numbers[condition] = [
             trial["trial_number"] for trial in trials
@@ -416,6 +421,10 @@ def _create_spike_tensors(
         for area in areas:
 
             area_key = area.lower()
+
+            # ==========================================
+            # A. CREATE FULL-AREA TENSOR
+            # ==========================================
 
             # All neurons belonging to this brain area
             all_neurons = area_neuron_ids[area]
@@ -467,10 +476,82 @@ def _create_spike_tensors(
 
             spike_tensors[condition][area] = tensor
 
+            # ==========================================
+            # B. CREATE DEPTH-SPECIFIC TENSORS
+            # ==========================================
+
+            depth_tensors[condition][area] = {}
+
+            for depth in available_depths:
+
+                # Identify neurons belonging to this area and layer
+                depth_neurons = np.intersect1d(
+                    all_neurons,
+                    np.flatnonzero(
+                        cluster_df["depth"].to_numpy() == depth
+                    )
+                )
+
+                n_depth_neurons = len(depth_neurons)
+
+                # Map local neuron IDs to layer-specific tensor rows
+                depth_neuron_to_row = np.full(
+                    len(cluster_df), -1, dtype=int
+                )
+
+                depth_neuron_to_row[depth_neurons] = np.arange(
+                    n_depth_neurons
+                )
+
+                # Initialise layer-specific tensor
+                depth_tensor = np.zeros(
+                    (len(trials), n_depth_neurons, n_bins),
+                    dtype=np.uint16
+                )
+
+                # Fill tensor for each trial
+                for trial_idx, trial in enumerate(trials):
+
+                    spike_times_ms = (
+                        trial[f"{area_key}_spike_times"] * 1000
+                    )
+
+                    neuron_ids = (
+                        trial[f"{area_key}_neuron_ids"].astype(int)
+                    )
+
+                    time_bins = np.floor(
+                        spike_times_ms / bin_size_ms
+                    ).astype(int)
+
+                    valid = (
+                        (time_bins >= 0)
+                        & (time_bins < n_bins)
+                        & (neuron_ids >= 0)
+                        & (neuron_ids < len(depth_neuron_to_row))
+                    )
+
+                    row_indices = depth_neuron_to_row[neuron_ids[valid]]
+                    valid_rows = row_indices >= 0
+
+                    np.add.at(
+                        depth_tensor[trial_idx],
+                        (
+                            row_indices[valid_rows],
+                            time_bins[valid][valid_rows]
+                        ),
+                        1
+                    )
+
+                # Store layer-specific tensor
+                depth_tensors[condition][area][depth] = depth_tensor
+
     return {
         "tensors": spike_tensors,
+        "tensors_by_depth": depth_tensors,
         "trial_numbers": trial_numbers,
         "areas": areas,
+        "depths": available_depths,
         "duration_ms": duration_ms,
         "bin_size_ms": bin_size_ms
     }
