@@ -373,6 +373,8 @@ def preprocess_data(data_folder_path, filename,
 
 
 
+
+
 def _create_spike_tensors(
     trial_spikes,
     area_neuron_ids,
@@ -381,39 +383,23 @@ def _create_spike_tensors(
     duration_ms=800,
     bin_size_ms=1
 ):
-    """
-    Create spike-count tensors for each condition and brain area.
-
-    Tensor dimensions:
-        (trials, neurons, time_bins)
-
-    Each value represents the number of spikes in one time bin.
-    """
+    """Create spike-count tensors for each condition, area and depth."""
 
     n_bins = int(duration_ms / bin_size_ms)
+    depths = ["1", "2/3", "4", "5", "6a", "6b"]
 
-    spike_tensors = {}
-    depth_tensors = {}
+    tensors = {}
     trial_numbers = {}
-
-    # Available anatomical layers in the dataset
-    available_depths = ["1", "2/3", "4", "5", "6a", "6b"]
 
     for condition in ["Hit", "Miss"]:
 
-        # Select trials belonging to this condition
+        # Select trials for this condition
         trials = [
             trial for trial in trial_spikes
-            if (
-                (condition == "Hit" and trial["lick"] == True)
-                or
-                (condition == "Miss" and trial["lick"] == False)
-            )
+            if trial["lick"] == (condition == "Hit")
         ]
 
-        spike_tensors[condition] = {}
-        depth_tensors[condition] = {}
-
+        tensors[condition] = {}
         trial_numbers[condition] = [
             trial["trial_number"] for trial in trials
         ]
@@ -421,140 +407,73 @@ def _create_spike_tensors(
         for area in areas:
 
             area_key = area.lower()
-
-            # ==========================================
-            # A. CREATE FULL-AREA TENSOR
-            # ==========================================
-
-            # All neurons belonging to this brain area
             all_neurons = area_neuron_ids[area]
-            n_neurons = len(all_neurons)
 
-            # Map original local neuron IDs to tensor row indices
-            neuron_to_row = np.full(len(cluster_df), -1, dtype=int)
-            neuron_to_row[all_neurons] = np.arange(n_neurons)
-
-            # Initialise tensor with zeros
-            tensor = np.zeros(
-                (len(trials), n_neurons, n_bins),
-                dtype=np.uint16
-            )
-
-            # Fill tensor for each trial
-            for trial_idx, trial in enumerate(trials):
-
-                spike_times_ms = (
-                    trial[f"{area_key}_spike_times"] * 1000
-                )
-
-                neuron_ids = (
-                    trial[f"{area_key}_neuron_ids"].astype(int)
-                )
-
-                # Convert spike times into time-bin indices
-                time_bins = np.floor(
-                    spike_times_ms / bin_size_ms
-                ).astype(int)
-
-                # Keep valid time and neuron indices
-                valid = (
-                    (time_bins >= 0)
-                    & (time_bins < n_bins)
-                    & (neuron_ids >= 0)
-                    & (neuron_ids < len(neuron_to_row))
-                )
-
-                row_indices = neuron_to_row[neuron_ids[valid]]
-                valid_rows = row_indices >= 0
-
-                # Add spike counts to the tensor
-                np.add.at(
-                    tensor[trial_idx],
-                    (row_indices[valid_rows], time_bins[valid][valid_rows]),
-                    1
-                )
-
-            spike_tensors[condition][area] = tensor
-
-            # ==========================================
-            # B. CREATE DEPTH-SPECIFIC TENSORS
-            # ==========================================
-
-            depth_tensors[condition][area] = {}
-
-            for depth in available_depths:
-
-                # Identify neurons belonging to this area and layer
-                depth_neurons = np.intersect1d(
+            # Define neuron groups by depth, plus all neurons
+            neuron_groups = {
+                depth: np.intersect1d(
                     all_neurons,
                     np.flatnonzero(
                         cluster_df["depth"].to_numpy() == depth
                     )
                 )
+                for depth in depths
+            }
 
-                n_depth_neurons = len(depth_neurons)
+            neuron_groups["all"] = all_neurons
 
-                # Map local neuron IDs to layer-specific tensor rows
-                depth_neuron_to_row = np.full(
-                    len(cluster_df), -1, dtype=int
-                )
+            # Create tensors and neuron-to-row mappings
+            area_tensors = {}
+            row_maps = {}
 
-                depth_neuron_to_row[depth_neurons] = np.arange(
-                    n_depth_neurons
-                )
+            for group, group_neurons in neuron_groups.items():
 
-                # Initialise layer-specific tensor
-                depth_tensor = np.zeros(
-                    (len(trials), n_depth_neurons, n_bins),
+                row_map = np.full(len(cluster_df), -1, dtype=int)
+                row_map[group_neurons] = np.arange(len(group_neurons))
+
+                row_maps[group] = row_map
+
+                area_tensors[group] = np.zeros(
+                    (len(trials), len(group_neurons), n_bins),
                     dtype=np.uint16
                 )
 
-                # Fill tensor for each trial
-                for trial_idx, trial in enumerate(trials):
+            # Fill tensors trial by trial
+            for trial_idx, trial in enumerate(trials):
 
-                    spike_times_ms = (
-                        trial[f"{area_key}_spike_times"] * 1000
-                    )
+                spike_times_ms = (
+                    trial[f"{area_key}_spike_times"] * 1000
+                )
+                neuron_ids = trial[f"{area_key}_neuron_ids"].astype(int)
 
-                    neuron_ids = (
-                        trial[f"{area_key}_neuron_ids"].astype(int)
-                    )
+                time_bins = np.floor(
+                    spike_times_ms / bin_size_ms
+                ).astype(int)
 
-                    time_bins = np.floor(
-                        spike_times_ms / bin_size_ms
-                    ).astype(int)
+                valid_time = (time_bins >= 0) & (time_bins < n_bins)
 
-                    valid = (
-                        (time_bins >= 0)
-                        & (time_bins < n_bins)
-                        & (neuron_ids >= 0)
-                        & (neuron_ids < len(depth_neuron_to_row))
-                    )
+                for group in neuron_groups:
 
-                    row_indices = depth_neuron_to_row[neuron_ids[valid]]
-                    valid_rows = row_indices >= 0
+                    rows = row_maps[group][neuron_ids]
+                    valid = valid_time & (rows >= 0)
 
                     np.add.at(
-                        depth_tensor[trial_idx],
-                        (
-                            row_indices[valid_rows],
-                            time_bins[valid][valid_rows]
-                        ),
+                        area_tensors[group][trial_idx],
+                        (rows[valid], time_bins[valid]),
                         1
                     )
 
-                # Store layer-specific tensor
-                depth_tensors[condition][area][depth] = depth_tensor
+            tensors[condition][area] = area_tensors
 
     return {
-        "tensors": spike_tensors,
-        "tensors_by_depth": depth_tensors,
+        "tensors": tensors,
         "trial_numbers": trial_numbers,
         "areas": areas,
-        "depths": available_depths,
+        "depths": depths,
         "duration_ms": duration_ms,
         "bin_size_ms": bin_size_ms
     }
+
 
 
 
