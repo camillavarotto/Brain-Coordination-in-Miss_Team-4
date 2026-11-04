@@ -2,70 +2,92 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import butter, sosfiltfilt
-# TODO (Nena): import extract_spike_times from extract_data_functions.py
+
 
 def analyze_trial_coupling(
-    trial_table,
     trial_id,
+    trial_metadata,
+    tensor_A,
+    tensor_B,
+    neuron_metadata_A,
     subpopulation_A,
     subpopulation_B,
-    duration_ms,
     bin_size_ms=1,
     max_lag_ms=100,
     plot_each_neuron=False,
-    plot_delays=True
+    plot_delays=True,
+    trial_id_col="trial_number"
 ):
     """
-    Compute coupling between neurons in subpopulation A and
-    the population in subpopulation B for one selected trial.
+    Compute coupling between individual neurons in subpopulation A
+    and the population activity in subpopulation B for one trial.
 
-    Args: 
-        trial_table : pandas.DataFrame
-            Table containing trial information.
-        trial_id : int or str
-            ID of the trial to analyze.
-        subpopulation_A : str
-            Name or identifier of the subpopulation whose neurons
-            are analyzed individually.
-        subpopulation_B : str
-            Name or identifier of the population used to compute
-            coupling with each neuron in subpopulation A.
-        duration_ms : int
-            Duration of the time interval to analyze, in milliseconds.
-        bin_size_ms : int, optional
-            Width of the time bins used to bin spike times, in
-            milliseconds. Default is 1.
-        max_lag_ms : int, optional
-            Maximum time lag considered when computing the stPR,
-            in milliseconds. Default is 100.
-        plot_each_neuron : bool, optional
-            If True, plot the stPR and neuronal/population activity
-            for each neuron in subpopulation A. Default is False.
-        plot_delays : bool, optional
-            If True, plot the distribution of coupling delays across
-            neurons in subpopulation A. Default is True.
+    Parameters
+    ----------
+    trial_id : int
+        Original ID of the trial to analyze.
 
-    Returns:
-        results : dict
-            Dictionary containing:
-            - 'trial_id': ID of the analyzed trial.
-            - 'subpopulation_A': Name or identifier of subpopulation A.
-            - 'subpopulation_B': Name or identifier of subpopulation B.
-            - 'neuron_results': List of dictionaries, one per neuron
-            in subpopulation A, containing its ID, coupling strength,
-            coupling delay, lags, stPR and filtered stPR.
-            - 'median_coupling_strength': Median coupling strength
-            across neurons in subpopulation A.
-            - 'coupling_delays_ms': Array of coupling delays for
-            neurons in subpopulation A, in milliseconds.
+    trial_metadata : pandas.DataFrame
+        Metadata for all trials, including trial_number and
+        tensor_trial_idx.
+
+    tensor_A : np.ndarray
+        Spike-count tensor for population A.
+        Shape: (n_trials, n_neurons_A, n_time_bins).
+
+    tensor_B : np.ndarray
+        Spike-count tensor for population B.
+        Shape: (n_trials, n_neurons_B, n_time_bins).
+
+    neuron_metadata_A : pandas.DataFrame or None
+        Metadata corresponding to the neurons in tensor_A.
+        Must contain one row per neuron, in tensor order.
+
+    subpopulation_A : str
+        Name of the population whose neurons are analyzed individually.
+
+    subpopulation_B : str
+        Name of the population used to compute coupling with each
+        neuron in subpopulation A.
+
+    bin_size_ms : float, optional
+        Width of each time bin in milliseconds. Default is 1.
+
+    max_lag_ms : float, optional
+        Maximum absolute time lag considered when computing the stPR.
+        Default is 100.
+
+    plot_each_neuron : bool, optional
+        If True, plot the stPR and activity for each neuron in A.
+        Default is False.
+
+    plot_delays : bool, optional
+        If True, plot the distribution of coupling delays.
+        Default is True.
+
+    trial_id_col : str, optional
+        Name of the column containing the original trial ID.
+        Default is "trial_number".
+
+    Returns
+    -------
+    results : dict
+        Dictionary containing:
+        - trial_id: Original trial number.
+        - trial_idx: Corresponding tensor row index.
+        - subpopulation_A: Name of population A.
+        - subpopulation_B: Name of population B.
+        - neuron_results: List of coupling results for each
+          analyzed neuron in A.
+        - median_coupling_strength: Median coupling strength.
+        - coupling_delays_ms: Array of coupling delays.
+        - n_skipped_neurons: Number of neurons skipped due to
+          having no spikes during the selected trial.
     """
 
-    # 1. Select the requested trial
-    # TODO (Nena): Select the trial from the trial table using
-    # trial_id and identify the correct column names in the table
-    # (maybe the column is not called "trial_id")
-    selected_trial = trial_table[
-        trial_table["trial_id"] == trial_id
+    # 1. Find the tensor index corresponding to the original trial ID
+    selected_trial = trial_metadata[
+        trial_metadata[trial_id_col] == trial_id
     ]
 
     if len(selected_trial) == 0:
@@ -74,50 +96,58 @@ def analyze_trial_coupling(
     if len(selected_trial) > 1:
         raise ValueError(f"Trial ID {trial_id} is not unique.")
 
-    # TODO (Nena): Extract the trial's start and end times.
-    # These will be used to identify the spikes occurring within
-    # the selected time interval.
+    trial_idx = int(selected_trial["tensor_trial_idx"].iloc[0])
 
-    # 2. Extract spike times for both subpopulations
-    # TODO (Nena): Implement extract_spike_times() to retrieve
-    # the spike times of each neuron belonging to the requested
-    # subpopulation (A or B).
-    #
-    # Required information:
-    # - Trial start and end times
-    # - Subpopulation name
-    # - Data structure containing neuron IDs and spike times
-    # - Time interval of interest: the last 800 ms of the delay period
-    #
-    # Expected output: a dictionary mapping neuron IDs to arrays
-    # of spike times in milliseconds, relative to the start of
-    # the selected 800 ms interval (remember it should be modular).
+    # 2. Convert tensors to arrays and validate their dimensions
+    tensor_A = np.asarray(tensor_A)
+    tensor_B = np.asarray(tensor_B)
 
-    if not spikes_A:
+    if tensor_A.ndim != 3 or tensor_B.ndim != 3:
+        raise ValueError("Both tensors must have three dimensions.")
+
+    if tensor_A.shape[0] != tensor_B.shape[0]:
+        raise ValueError("Tensors must contain the same number of trials.")
+
+    if tensor_A.shape[2] != tensor_B.shape[2]:
+        raise ValueError("Tensors must share the same time axis.")
+
+    if not 0 <= trial_idx < tensor_A.shape[0]:
+        raise IndexError("trial_idx is outside the available trial range.")
+
+    if tensor_A.shape[1] == 0:
         raise ValueError(f"No neurons found in {subpopulation_A}.")
 
-    if not spikes_B:
+    if tensor_B.shape[1] == 0:
         raise ValueError(f"No neurons found in {subpopulation_B}.")
 
-    # 3. Bin the spikes of all neurons in B
-    population_B = np.array([
-        bin_spikes(spike_times, duration_ms, bin_size_ms)
-        for spike_times in spikes_B.values()
-    ])
+    # Validate neuron metadata
+    if neuron_metadata_A is not None:
+        if len(neuron_metadata_A) != tensor_A.shape[1]:
+            raise ValueError(
+                "neuron_metadata_A must contain one row per neuron "
+                "in tensor_A."
+            )
+
+    # 3. Extract activity for the selected trial
+    # Resulting shapes: (n_neurons, n_time_bins)
+    activity_A = tensor_A[trial_idx]
+    activity_B = tensor_B[trial_idx]
 
     # 4. Compute coupling for every neuron in A
     neuron_results = []
+    n_skipped_neurons = 0
 
-    for neuron_id, spike_times in spikes_A.items():
+    for neuron_idx, target_activity in enumerate(activity_A):
 
-        target_activity = bin_spikes(
-            spike_times, duration_ms, bin_size_ms
-        )
+        # Skip neurons with no spikes during this trial
+        if target_activity.sum() == 0:
+            n_skipped_neurons += 1
+            continue
 
         # Compute the stPR profile
         lags_ms, stpr = compute_stpr(
             target_activity,
-            population_B,
+            activity_B,
             max_lag_ms=max_lag_ms,
             bin_size_ms=bin_size_ms,
             plot_stpr=plot_each_neuron,
@@ -125,9 +155,7 @@ def analyze_trial_coupling(
         )
 
         # Extract coupling strength at zero lag
-        strength = extract_coupling_strength(
-            lags_ms, stpr
-        )
+        strength = extract_coupling_strength(lags_ms, stpr)
 
         # Extract coupling delay
         delay_ms, filtered_stpr = compute_coupling_delay(
@@ -137,8 +165,18 @@ def analyze_trial_coupling(
             bin_size_ms=bin_size_ms
         )
 
+        # Retrieve the original neuron ID, if metadata is provided
+        if neuron_metadata_A is not None:
+            neuron_info = neuron_metadata_A.iloc[neuron_idx]
+            neuron_id = neuron_info["neuron_id"]
+            tensor_neuron_idx = neuron_info["tensor_neuron_idx"]
+        else:
+            neuron_id = neuron_idx
+            tensor_neuron_idx = neuron_idx
+
         neuron_results.append({
             "neuron_id": neuron_id,
+            "tensor_neuron_idx": tensor_neuron_idx,
             "coupling_strength": strength,
             "coupling_delay_ms": delay_ms,
             "lags_ms": lags_ms,
@@ -154,26 +192,30 @@ def analyze_trial_coupling(
 
     median_strength = summarize_coupling(all_strengths)
 
-    # 6. Plot the distribution of coupling delays
+    # 6. Extract coupling delays
     all_delays = [
         result["coupling_delay_ms"]
         for result in neuron_results
     ]
 
-    if plot_delays:
+    # 7. Plot the distribution of coupling delays
+    if plot_delays and len(all_delays) > 0:
         plot_coupling_delay_histogram(all_delays)
 
-    # 7. Return all results
+    # 8. Return results
     return {
         "trial_id": trial_id,
+        "trial_idx": trial_idx,
         "subpopulation_A": subpopulation_A,
         "subpopulation_B": subpopulation_B,
         "neuron_results": neuron_results,
         "median_coupling_strength": median_strength,
-        "coupling_delays_ms": np.asarray(all_delays)
+        "coupling_delays_ms": np.asarray(all_delays),
+        "n_skipped_neurons": n_skipped_neurons
     }
 
 
+# we dont use it
 def bin_spikes(spike_times, duration_ms=800, bin_size_ms=1):
     """
     Bin one neuron's spike times into fixed-width time bins.
@@ -384,39 +426,42 @@ def summarize_coupling(coupling_strengths):
 
     return np.nanmedian(strengths)
 
-
-def compute_coupling_delay(lags_ms, stpr, cutoff_hz=20,
-                           bin_size_ms=1):
+def compute_coupling_delay(
+    lags_ms,
+    stpr,
+    cutoff_hz=20,
+    bin_size_ms=1
+):
     """
     Compute coupling delay as the centre of mass of the
     low-pass-filtered stPR profile.
 
-    Args:
-        lags_ms : 1D array
-            Time lags in milliseconds.
-        stpr : 1D array
-            Spike-triggered population rate profile.
-        cutoff_hz : float
-            Low-pass filter cutoff frequency in Hz.
-        bin_size_ms : float
-            Sampling interval in milliseconds.
-
-    Returns:
-        delay_ms : float
-            Centre-of-mass coupling delay in milliseconds.
-        filtered_stpr : ndarray
-            Low-pass-filtered and normalized stPR profile.
+    Missing stPR values are interpolated before filtering.
     """
+
     lags_ms = np.asarray(lags_ms, dtype=float)
     stpr = np.asarray(stpr, dtype=float)
 
     if len(lags_ms) != len(stpr):
         raise ValueError("lags_ms and stpr must have the same length.")
 
-    if not np.all(np.isfinite(stpr)):
-        raise ValueError("stPR must contain only finite values.")
+    # Identify finite stPR values
+    finite_mask = np.isfinite(stpr)
 
-    # Sampling frequency in Hz (1s = 1000ms)
+    if finite_mask.sum() < 2:
+        raise ValueError(
+            "Not enough valid stPR values to calculate coupling delay."
+        )
+
+    # Interpolate missing values
+    if not np.all(finite_mask):
+        stpr = np.interp(
+            lags_ms,
+            lags_ms[finite_mask],
+            stpr[finite_mask]
+        )
+
+    # Sampling frequency in Hz
     sampling_rate = 1000 / bin_size_ms
 
     if not 0 < cutoff_hz < sampling_rate / 2:
@@ -424,7 +469,8 @@ def compute_coupling_delay(lags_ms, stpr, cutoff_hz=20,
 
     # Design and apply a 4th-order Butterworth low-pass filter
     sos = butter(
-        4, cutoff_hz,
+        4,
+        cutoff_hz,
         btype="lowpass",
         fs=sampling_rate,
         output="sos"
@@ -444,7 +490,7 @@ def compute_coupling_delay(lags_ms, stpr, cutoff_hz=20,
         / (profile_max - profile_min)
     )
 
-    # Centre of mass
+    # Calculate centre of mass
     total_weight = normalized_profile.sum()
 
     if np.isclose(total_weight, 0):
