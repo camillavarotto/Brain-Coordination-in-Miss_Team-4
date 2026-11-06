@@ -1,0 +1,2 @@
+by_layer,min_trials,min_neurons,min_spikes,balance_draws,min_mice,agreement,seed,window_start_s,window_end_s,bin_size_ms,exclude_mice,n_nwb_files,delta,lag_ms
+False,10,5,10,50,3,0.75,493,0.2,1.0,1,,34,Hit-Miss,0
