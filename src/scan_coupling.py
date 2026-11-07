@@ -1,6 +1,6 @@
 """Exploratory cross-region Hit/Miss screen for the BIO-493 NWB files.
 
-Put this file in the project's src/ folder. In the notebook, after adding
+In the notebook, after adding
 src/ to sys.path, run:
     from scan_coupling import run_coupling_scan
     result = run_coupling_scan(project_dir)
@@ -333,6 +333,8 @@ def _summarize(per_session, min_mice, agreement):
     )
     return per_mouse, recurrence
 
+import contextlib
+import io
 
 def run_coupling_scan(
     project_dir, *, by_layer=False, min_trials=10, min_neurons=5, min_spikes=10,
@@ -403,10 +405,13 @@ def run_coupling_scan(
                 record["reason"] = f"Moins de deux régions avec {min_neurons} neurones."
                 continue
 
-            d = preprocess_data(
-                str(data_dir), path.stem, areas=regions, trial_type=1,
-                window_start=window_start, window_end=window_end, bin_size_ms=bin_size_ms,
-            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                d = preprocess_data(
+                    str(data_dir), path.stem, areas=regions, trial_type=1,
+                    window_start=window_start,
+                    window_end=window_end,
+                    bin_size_ms=bin_size_ms,
+                )
             results = _analyse_session(
                 d, info, path.stem, by_layer, min_neurons, min_spikes,
                 balance_draws, seed, bin_size_ms,
