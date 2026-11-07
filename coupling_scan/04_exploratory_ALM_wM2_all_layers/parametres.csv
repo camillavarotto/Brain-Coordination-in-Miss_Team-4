@@ -1,0 +1,2 @@
+regions,scope,by_layer,trial_type,n_nwb_files,min_trials,min_neurons,min_spikes,balance_draws,seed,window_start_s,window_end_s,bin_size_ms,min_mice,agreement,delta,lag_ms
+"ALM,wM2",exploratory_including_PG084,True,1,34,10,5,10,50,493,0.2,1.0,1,3,0.75,Hit-Miss,0

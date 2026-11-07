@@ -1,0 +1,35 @@
+session,statut,raison,n_paires,mouse,n_hit,n_miss,n_ALM,n_wM2
+sub-PG019_ses-20200904T224847-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG019,47,88,0,0
+sub-PG019_ses-20200906T175456-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG019,72,47,0,0
+sub-PG027_ses-20210403T115220-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG027,81,36,0,0
+sub-PG027_ses-20210404T111739-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG027,68,36,0,0
+sub-PG028_ses-20210318T163504-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG028,136,17,0,0
+sub-PG028_ses-20210319T135422-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG028,117,54,0,0
+sub-PG030_ses-20210405T163808-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG030,92,12,0,0
+sub-PG030_ses-20210406T164509-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG030,66,10,0,0
+sub-PG030_ses-20210407T211250-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG030,72,10,112,0
+sub-PG030_ses-20210408T223046-processed-behavior,exclue,Indicateurs d’essai invalides ou moins de 10 Hit ou Miss.,0,PG030,39,2,100,131
+sub-PG032_ses-20210711T175822-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG032,76,20,0,0
+sub-PG032_ses-20210712T185829-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG032,67,33,0,0
+sub-PG032_ses-20210715T223447-processed-behavior,analysée,,15,PG032,74,26,178,148
+sub-PG038_ses-20210316T152753-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG038,72,19,0,0
+sub-PG038_ses-20210317T180556-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG038,46,17,0,0
+sub-PG061_ses-20220211T222307-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG061,103,23,0,159
+sub-PG061_ses-20220212T233813-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG061,84,44,0,121
+sub-PG062_ses-20220206T200225-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG062,49,16,0,209
+sub-PG062_ses-20220207T213136-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG062,53,20,0,88
+sub-PG064_ses-20220209T222403-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG064,126,0,0,0
+sub-PG064_ses-20220210T183214-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG064,63,0,0,0
+sub-PG076_ses-20220502T140636-processed-behavior,exclue,ALM ou wM2 absente ou moins de 5 neurones.,0,PG076,117,38,0,0
+sub-PG082_ses-20221113T145317-processed-behavior,analysée,,24,PG082,113,21,112,206
+sub-PG082_ses-20221114T163239-processed-behavior,analysée,,24,PG082,48,14,167,138
+sub-PG082_ses-20221120T182616-processed-behavior,analysée,,32,PG082,99,23,243,165
+sub-PG083_ses-20221125T180851-processed-behavior,analysée,,21,PG083,93,34,117,138
+sub-PG083_ses-20221129T153120-processed-behavior,analysée,,32,PG083,68,23,134,264
+sub-PG083_ses-20221130T230127-processed-behavior,analysée,,24,PG083,101,19,133,194
+sub-PG084_ses-20221206T162236-processed-behavior,analysée,,16,PG084,85,17,207,87
+sub-PG084_ses-20221207T192711-processed-behavior,analysée,,18,PG084,137,13,159,80
+sub-PG084_ses-20221208T224009-processed-behavior,analysée,,28,PG084,106,20,240,112
+sub-PG085_ses-20221213T195032-processed-behavior,analysée,,24,PG085,75,30,255,187
+sub-PG085_ses-20221214T211712-processed-behavior,analysée,,24,PG085,92,17,226,110
+sub-PG085_ses-20221215T222439-processed-behavior,analysée,,32,PG085,62,27,217,139
