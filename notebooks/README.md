@@ -2,10 +2,13 @@
 
 ## Start here
 
-**The notebooks display the main results directly. There is no need to open all 11 exploratory CSVs.** They are outputs of two screens, not 11 separate analyses.
+**Hi Guys !! Here are the exploratory analysis explained. The notebooks display the main results directly. There is no need to open all 11 exploratory CSVs.** 
 
-1. `5_exploratory_candidates.ipynb` displays candidate region pairs and ALM–wM2 layer pairs. Missing results are calculated from local NWB files automatically; complete matching results are reused. `FORCE_RECOMPUTE = True` requests a fresh calculation.
+1. `5_exploratory_candidates.ipynb` displays candidate region pairs and ALM–wM2 layer pairs separately( ie. the ones with the best Hit-Miss difference). Missing results are calculated from local NWB files automatically; complete matching results are reused. `FORCE_RECOMPUTE = True` requests a fresh calculation.
 2. `6_per_neuron_all_sessions.ipynb` calculates the detailed table for the selected regions and layers across sessions. `None` means all layers; `SESSIONS = None` means all usable local sessions.
+
+Per-neuron Results for ALM-wM2 (all sessions and all layers) are registered.
+You can reuse these notebooks to run an analysis on any sessions, layers, or regions.
 
 ## Which exploratory CSVs matter?
 
@@ -16,7 +19,7 @@ The same filenames are used in both folders:
 
 | File | What it contains | When it is useful |
 |---|---|---|
-| **`recurrence.csv`** | Differences between Hit and Miss, their direction, and consistency across mice. | **Main summary: start here to identify candidates.** |
+| **`recurrence.csv`** | Main results : Differences between Hit and Miss, their direction, and consistency across mice. | **Main summary: start here to identify candidates.** |
 | `per_session.csv` | One row per selected region/layer pair and session, including Hit/Miss scores and their difference. | Examine which sessions contribute to a candidate. |
 | `per_mouse.csv` | Session results summarized within each mouse. | Examine consistency across mice. |
 | `inventory.csv` | Included/excluded sessions, counts and error reasons. | Check missing sessions or errors. |
