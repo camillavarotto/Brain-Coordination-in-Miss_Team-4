@@ -1,0 +1,2 @@
+regions,by_layer,trial_type,n_nwb_files,min_trials,min_neurons,min_spikes,balance_draws,min_mice,agreement,seed,window_start_s,window_end_s,bin_size_ms,delta,lag_ms
+all,False,1,34,10,5,10,50,3,0.75,493,0.2,1.0,1,Hit-Miss,0
