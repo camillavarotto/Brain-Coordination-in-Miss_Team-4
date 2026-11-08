@@ -1,0 +1,35 @@
+session,status,reason,mouse,session_id,n_hit,n_miss,n_rows,n_eligible
+sub-PG019_ses-20200904T224847-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG019_ses-20200906T175456-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG027_ses-20210403T115220-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG027_ses-20210404T111739-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG028_ses-20210318T163504-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG028_ses-20210319T135422-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG030_ses-20210405T163808-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG030_ses-20210406T164509-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG030_ses-20210407T211250-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG030_ses-20210408T223046-processed-behavior,excluded,Fewer than 10 trials in Hit or Miss.,PG030,sub-PG030_ses-20210408T223046,39.0,2.0,,
+sub-PG032_ses-20210711T175822-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG032_ses-20210712T185829-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG032_ses-20210715T223447-processed-behavior,included,,PG032,sub-PG032_ses-20210715T223447,74.0,26.0,17800.0,8281.0
+sub-PG038_ses-20210316T152753-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG038_ses-20210317T180556-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG061_ses-20220211T222307-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG061_ses-20220212T233813-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG062_ses-20220206T200225-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG062_ses-20220207T213136-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG064_ses-20220209T222403-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG064_ses-20220210T183214-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG076_ses-20220502T140636-processed-behavior,excluded,One of the selected regions is absent after reader filtering.,,,,,,
+sub-PG082_ses-20221113T145317-processed-behavior,included,,PG082,sub-PG082_ses-20221113T145317,113.0,21.0,15008.0,7645.0
+sub-PG082_ses-20221114T163239-processed-behavior,included,,PG082,sub-PG082_ses-20221114T163239,48.0,14.0,10354.0,5546.0
+sub-PG082_ses-20221120T182616-processed-behavior,included,,PG082,sub-PG082_ses-20221120T182616,99.0,23.0,29646.0,16477.0
+sub-PG083_ses-20221125T180851-processed-behavior,included,,PG083,sub-PG083_ses-20221125T180851,93.0,34.0,14859.0,7107.0
+sub-PG083_ses-20221129T153120-processed-behavior,included,,PG083,sub-PG083_ses-20221129T153120,68.0,23.0,12194.0,6309.0
+sub-PG083_ses-20221130T230127-processed-behavior,included,,PG083,sub-PG083_ses-20221130T230127,101.0,19.0,15960.0,8175.0
+sub-PG084_ses-20221206T162236-processed-behavior,included,,PG084,sub-PG084_ses-20221206T162236,85.0,17.0,21114.0,10204.0
+sub-PG084_ses-20221207T192711-processed-behavior,included,,PG084,sub-PG084_ses-20221207T192711,137.0,13.0,23850.0,11336.0
+sub-PG084_ses-20221208T224009-processed-behavior,included,,PG084,sub-PG084_ses-20221208T224009,106.0,20.0,30240.0,16835.0
+sub-PG085_ses-20221213T195032-processed-behavior,included,,PG085,sub-PG085_ses-20221213T195032,75.0,30.0,26775.0,10642.0
+sub-PG085_ses-20221214T211712-processed-behavior,included,,PG085,sub-PG085_ses-20221214T211712,92.0,17.0,24634.0,10955.0
+sub-PG085_ses-20221215T222439-processed-behavior,included,,PG085,sub-PG085_ses-20221215T222439,62.0,27.0,19313.0,10458.0

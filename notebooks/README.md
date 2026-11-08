@@ -1,52 +1,130 @@
-# BIO493 coupling analysis
+## Hi guys!
 
-## Start here
+# Here is a quick coupling analysis guide
 
-**Hi Guys !! Here are the exploratory analysis explained. The notebooks display the main results directly. There is no need to open all 11 exploratory CSVs.** 
+## Install
 
-1. `5_exploratory_candidates.ipynb` displays candidate region pairs and ALM–wM2 layer pairs separately( ie. the ones with the best Hit-Miss difference). Missing results are calculated from local NWB files automatically; complete matching results are reused. `FORCE_RECOMPUTE = True` requests a fresh calculation.
-2. `6_per_neuron_all_sessions.ipynb` calculates the detailed table for the selected regions and layers across sessions. `None` means all layers; `SESSIONS = None` means all usable local sessions.
+Copy `src/coupling_pipeline.py` into your project's `src` folder and the two notebooks into `notebooks`.
 
-Per-neuron Results for ALM-wM2 (all sessions and all layers) are registered.
-You can reuse these notebooks to run an analysis on any sessions, layers, or regions.
+Use the Python environment that already runs the project. Dependencies: numpy, pandas,
+scipy, matplotlib, pynwb, and IPython. `ipywidgets` enables the detailed-table menus;
+without it the CSVs are still saved and a plain table is shown.
 
-## Which exploratory CSVs matter?
+# Coupling analysis — Quick guide
 
-The same filenames are used in both folders:
+## 1. Explore candidate pairs
 
-- `coupling_scan/exploratory_regions/`
-- `coupling_scan/exploratory_layers_ALM_wM2/`
+Run `4_exploratory_screens.ipynb`.
 
-| File | What it contains | When it is useful |
-|---|---|---|
-| **`recurrence.csv`** | Main results : Differences between Hit and Miss, their direction, and consistency across mice. | **Main summary: start here to identify candidates.** |
-| `per_session.csv` | One row per selected region/layer pair and session, including Hit/Miss scores and their difference. | Examine which sessions contribute to a candidate. |
-| `per_mouse.csv` | Session results summarized within each mouse. | Examine consistency across mice. |
-| `inventory.csv` | Included/excluded sessions, counts and error reasons. | Check missing sessions or errors. |
-| `settings.csv` | Window, bin size, thresholds and other calculation settings. | Check how results were calculated. |
-| `layer_counts.csv` | Neuron counts by session, region and original layer annotation. Layer screen only. | Check whether a layer is recorded and sufficiently sampled. |
+Choose your sessions and settings:
 
-`per_session` and `per_mouse` support the main summary. `inventory`, `settings` and `layer_counts` are supporting records, not candidate results. They can usually be left unopened during a first review.
+```python
+SESSIONS = None  # All local sessions, or a list of filenames
+BIN_SIZE_MS = 5
+POOLED = False
+```
 
-The descriptive candidate rule normally requires at least 3 mice and 75% agreement in direction. Both Hit > Miss and Miss > Hit are considered. `ONLY_CANDIDATES = False` displays all screened pairs. These labels are exploratory, not significance tests.
+The notebook compares whole regions, ALM–wM2 layers, and wS2–wS1 layers.
+ALM–wM2 remains the main project focus; other pairs are exploratory.
 
-## Detailed per-neuron results
+Outputs:
+- `summary.csv`: start here — differences and consistency across mice.
+- `per_mouse.csv`: results for each mouse and pair.
+- `per_session.csv`: results for each session and pair.
+- `inventory.csv`: processed/excluded sessions and errors.
+- `settings.json`: parameters used.
 
-Each selected pair gets a `coupling_scan/per_neuron_*` folder:
+Candidate flags identify descriptive trends, not statistical significance.
 
-- **`per_neuron.csv`**: the main detailed result. One row is one reference neuron in one session, compared with the selected population. Hit and Miss scores refer to the same neuron and are pooled across trials of each outcome.
-- `inventory.csv`: session inclusion, exclusion reasons and errors.
+## 2. Analyze a selected pair
 
-`delta_corrected = Hit_corrected - Miss_corrected`: positive means higher corrected coupling in Hit. Mouse/session/neuron identifiers, layers, spike counts and settings are retained. `eligible` marks neurons with at least 10 spikes in each outcome and finite scores. The CSV retains all rows; the session menu can display eligible rows only.
+Run `2_detailed_selected_pair.ipynb`. For example:
 
-Changing a selected population layer requires recalculation. The session menu only changes the display. Rerunning the same selection replaces its CSVs.
+```python
+REFERENCE = "ALM"
+POPULATION = "wM2"
+REFERENCE_LAYER = None  # All layers, or "5", "6a", "2/3", "1"
+POPULATION_LAYER = None
+SESSIONS = None         # All sessions, or a list of filenames
+BIN_SIZE_MS = 5
+POOLED = False
+DETAIL_LEVEL = "trial"
+```
 
-## Setup and calculation
+Run the cells in order. Use the menu to browse sessions without recalculating.
 
-The module belongs in the existing project’s `src` folder, the notebooks in `notebooks`, and NWB files in `data`. The original reader files (`extract_data_functions.py`, `helper_functions.py`) remain necessary. Output folders are created automatically. After replacing the module, restart the notebook kernel before running all cells.
+### Choose the export level
 
-Defaults remain unchanged: 0.2–1.0 s, 1 ms bins, Go trials without early licking, at least 10 trials per outcome, 5 neurons per group and 5 eligible reference neurons. No movement exclusion is added.
+- `"session"`: saves `per_session.csv`.
+- `"trial"`: also saves `per_trial
+- `"neuron"`: also saves `coupling_details.csv`. ( Very detailed +100 000 rows, one row for each neuron, each trial)
 
-The score is the existing corrected lag-zero pooled stPR. Balanced subsampling appears only in the exploratory screen; its percentiles/sign fractions are not confidence intervals or p-values. No statistical tests or figures are produced.
+`inventory.csv` and `settings.json` are always saved.
 
-`load_pair` returns tensors and metadata; `analyze_pair` and `estimate_coupling` recompute scores. Trial-label permutations require tensors or NWB files; the CSV is already pooled by outcome.
+The export level does not change the coupling calculation.
+
+### Which CSV should I use?
+
+- **per_trial.csv**: start here. One row per trial, with Hit/Miss,
+
+  median coupling across eligible neurons, and valid/total neuron counts.
+
+  `eligible_trial` flags usable trial summaries.
+
+- **coupling_details.csv**: one row per neuron and trial.
+
+  These are the individual measurements behind the trial medians.
+
+  `eligible` flags usable measurements.
+
+- **per_session.csv**: one row per session, summarizing Hit, Miss
+
+  and their difference. Check `comparison_status` for exclusions.
+
+- **inventory.csv**: included/excluded sessions and errors.
+
+- **settings.json**: parameters used.
+
+Negative `delta_Hit_minus_Miss` means Miss > Hit.
+
+Positive means Hit > Miss.
+
+A finite score of −1 is not automatically excluded.
+
+## 3. Share results with María
+
+Send the selected pair's results folder.
+
+María can start with `per_trial.csv`, using `eligible_trial = True`,
+
+and consult `per_session.csv` for an overview. The neuron-level table
+
+is available if she needs the individual measurements.
+
+These notebooks prepare data; they do not run statistical tests.
+
+Trials and neurons from the same mouse are repeated measurements,
+
+not independent animals. Mention when pairs were selected using
+
+the exploratory screen.
+
+## Optional pooled mode
+
+`POOLED = False` uses Camille's per-trial stPR calculation.
+
+`POOLED = True` uses the earlier pooled adaptation with trial-mismatch
+
+correction. The detailed table then contains one row per neuron,
+
+with separate Hit/Miss scores.
+
+In pooled mode, choose `"session"` or `"neuron"`:
+
+there is no per-trial CSV.
+
+Keep NWB files in `data`.
+
+Each run creates a separate folder under `coupling_results`.
+
+The notebook prints its exact location. Previous results are preserved.
