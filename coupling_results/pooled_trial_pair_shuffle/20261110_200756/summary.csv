@@ -1,0 +1,3 @@
+session,reference,population,reference_layer,population_layer,condition,bin_size_ms,baseline,mode,n_trials,n_neurons_tested,n_shuffles,observed_median,p_value
+sub-PG083_ses-20221125T180851-processed-behavior,ALM,wM2,all,all,Hit,10,across_trials,pooled,93,108,1000,0.08145480841333755,0.000999000999000999
+sub-PG083_ses-20221125T180851-processed-behavior,ALM,wM2,all,all,Miss,10,across_trials,pooled,34,94,1000,0.12705044256082698,0.000999000999000999
