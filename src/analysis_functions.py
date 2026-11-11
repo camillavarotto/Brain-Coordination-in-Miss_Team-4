@@ -8,7 +8,9 @@ The rows of neuron_metadata_A must be in exactly the same order as
 the neuron axis of tensor_A.
 """
 
-#TODO insert subpopulation names in the plot
+# TODO insert subpopulation names in the plot and numbers of neurons
+# and trials analyzed, also plot a median of the whole stpr profile
+# across neurons in analyze_trial_coupling
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -27,15 +29,17 @@ def analyze_trial_coupling(
     neuron_metadata_A,
     subpopulation_A,
     subpopulation_B,
+    condition,
     bin_size_ms=1,
     max_lag_ms=100,
     plot_strengths=True,
+    plot_median_stpr=True,
     plot_each_neuron=False,
     plot_delays=False,
     trial_id_col="trial_number",
     tensor_trial_idx_col="tensor_trial_idx",
     neuron_id_col="neuron_id",
-    tensor_neuron_idx_col="tensor_neuron_idx",
+    tensor_neuron_idx_col="tensor_neuron_idx"
 ):
     """
     Analyse coupling between each neuron in population A and population B
@@ -231,6 +235,36 @@ def analyze_trial_coupling(
 
     neuron_results = []
     n_skipped_neurons = 0
+    stpr_profiles = []
+
+    # Check whether population B has any activity in this trial
+    population_mean_activity = activity_B.mean(axis=1).sum()
+
+    if np.isclose(population_mean_activity, 0):
+
+        print(
+            f"Skipping trial {trial_id}: "
+            f"Population B ({subpopulation_B}) has zero activity."
+        )
+
+        max_lag_bins = int(round(max_lag_ms / bin_size_ms))
+        lags_ms = np.arange(-max_lag_bins, max_lag_bins + 1) * bin_size_ms
+
+        return {
+            "trial_id": trial_id,
+            "trial_idx": trial_idx,
+            "subpopulation_A": subpopulation_A,
+            "subpopulation_B": subpopulation_B,
+            "neuron_results": [],
+            "coupling_strengths": np.array([]),
+            "median_coupling_strength": np.nan,
+            "median_stpr_profile": np.full(len(lags_ms), np.nan),
+            "coupling_delays_ms": np.array([]),
+            "median_coupling_delay_ms": np.nan,
+            "n_analyzed_neurons": 0,
+            "n_skipped_neurons": len(activity_A),
+            "status": "skipped_zero_population_activity"
+        }
 
     # 4. Analyze each neuron in A
     for neuron_idx, target_activity in enumerate(activity_A):
@@ -260,6 +294,9 @@ def analyze_trial_coupling(
             plot_activity=plot_each_neuron,
             trial_id=trial_id,
             neuron_id=neuron_id,
+            subpopulation_A=subpopulation_A,
+            subpopulation_B=subpopulation_B,
+            condition=condition  
         )
 
         # Coupling strength is the stPR value at zero lag
@@ -289,6 +326,8 @@ def analyze_trial_coupling(
             "filtered_stpr": filtered_stpr,
         })
 
+        stpr_profiles.append(stpr)
+
     # 5. Summarize zero-lag coupling strengths
     all_strengths = np.asarray(
         [result["coupling_strength"] for result in neuron_results],
@@ -301,7 +340,28 @@ def analyze_trial_coupling(
             all_strengths,
             median_strength,
             trial_id=trial_id,
+            subpopulation_A=subpopulation_A,
+            subpopulation_B=subpopulation_B,
+            num_neurons_A=len(neuron_results),
+            num_neurons_B=len(activity_B),
+            condition=condition
         )
+
+    median_stpr_profile = np.nanmedian(np.asarray(stpr_profiles), axis=0)
+
+    if plot_median_stpr:
+
+        title_prefix = f"Trial {trial_id} - {condition} | Population A: {subpopulation_A} (n= {len(neuron_results)}) - Population B: {subpopulation_B} (n = {len(activity_B)})"
+
+        plt.figure(figsize=(8, 4))
+        plt.plot(lags_ms, median_stpr_profile)
+        plt.axvline(0, linestyle="--", color="black", label="Zero lag")
+        plt.xlabel("Time lag (ms)")
+        plt.ylabel("stPR")
+        plt.title(f"Median stPR profile | {title_prefix}")
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
 
     # 6. Collect and summarize coupling delays
     all_delays = np.asarray(
@@ -321,10 +381,12 @@ def analyze_trial_coupling(
         "neuron_results": neuron_results,
         "coupling_strengths": all_strengths,
         "median_coupling_strength": median_strength,
+        "median_stpr_profile": median_stpr_profile,
         "coupling_delays_ms": all_delays,
         "median_coupling_delay_ms": median_delay,
         "n_analyzed_neurons": len(neuron_results),
         "n_skipped_neurons": n_skipped_neurons,
+        "status": "analyzed"
     }
 
 
@@ -341,6 +403,9 @@ def compute_stpr(
     plot_activity=False,
     trial_id=None,
     neuron_id=None,
+    subpopulation_A=None,
+    subpopulation_B=None,
+    condition=None
 ):
     """
     Compute the spike-triggered population-rate (stPR) profile for one
@@ -461,7 +526,7 @@ def compute_stpr(
             spike_weights * population_values
         ) / (spike_weights.sum() * denominator)
 
-    title_prefix = f"Trial {trial_id} | Neuron {neuron_id}"
+    title_prefix = f"Trial {trial_id} ({condition})| Neuron {neuron_id} from Population A: {subpopulation_A} | Population B: {subpopulation_B} (n = {len(population_activity)})"
 
     if plot_stpr:
         plt.figure(figsize=(8, 4))
@@ -687,6 +752,11 @@ def plot_coupling_strength_histogram(
     median,
     trial_id=None,
     bins=30,
+    subpopulation_A=None,
+    subpopulation_B=None,
+    num_neurons_A=None,
+    num_neurons_B=None,
+    condition=None
 ):
     """
     Plot a histogram of zero-lag coupling strengths across neurons.
@@ -738,7 +808,7 @@ def plot_coupling_strength_histogram(
     )
     plt.xlabel("Coupling strength (stPR at zero lag)")
     plt.ylabel("Number of neurons")
-    plt.title(f"Coupling strength distribution | Trial {trial_id}")
+    plt.title(f"Coupling strength distribution | Trial {trial_id} ({condition}) | Population A: {subpopulation_A} (n = {num_neurons_A}) | Population B: {subpopulation_B} (n = {num_neurons_B})")
     plt.legend()
     plt.tight_layout()
     plt.show()
@@ -807,9 +877,14 @@ def analyze_all_trials_coupling(
     neuron_metadata_A,
     subpopulation_A,
     subpopulation_B,
+    condition,
+    session_id,
     bin_size_ms=1,
     max_lag_ms=100,
+    plot_strengths_session=True,
+    plot_median_stpr_session=True,
     plot_strengths=False,
+    plot_median_stpr=False,
     plot_each_neuron=False,
     plot_delays=False,
     trial_id_col="trial_number",
@@ -980,6 +1055,8 @@ def analyze_all_trials_coupling(
     median_coupling_delays_ms = []
     all_coupling_strengths = []
     all_coupling_delays_ms = []
+    median_stpr_profiles = []
+    skipped_trial_ids = []
 
     for trial_id in trials_to_analyze[trial_id_col]:
         result = analyze_trial_coupling(
@@ -990,9 +1067,11 @@ def analyze_all_trials_coupling(
             neuron_metadata_A=neuron_metadata_A,
             subpopulation_A=subpopulation_A,
             subpopulation_B=subpopulation_B,
+            condition=condition,
             bin_size_ms=bin_size_ms,
             max_lag_ms=max_lag_ms,
             plot_strengths=plot_strengths,
+            plot_median_stpr=plot_median_stpr,
             plot_each_neuron=plot_each_neuron,
             plot_delays=plot_delays,
             trial_id_col=trial_id_col,
@@ -1002,6 +1081,10 @@ def analyze_all_trials_coupling(
         )
 
         trial_results.append(result)
+
+        if result["status"] != "analyzed":
+            skipped_trial_ids.append(trial_id)
+
         trial_ids.append(trial_id)
         median_coupling_strengths.append(
             result["median_coupling_strength"]
@@ -1010,6 +1093,11 @@ def analyze_all_trials_coupling(
             result["median_coupling_delay_ms"]
         )
 
+        if result["n_analyzed_neurons"] > 0:
+            median_stpr_profiles.append(
+                result["median_stpr_profile"]
+            )
+            
         all_coupling_strengths.extend(
             result["coupling_strengths"].tolist()
         )
@@ -1022,6 +1110,9 @@ def analyze_all_trials_coupling(
     )
     median_coupling_delays_ms = np.asarray(
         median_coupling_delays_ms, dtype=float
+    )
+    median_stpr_profiles = np.asarray(
+            median_stpr_profiles, dtype=float
     )
     all_coupling_strengths = np.asarray(
         all_coupling_strengths, dtype=float
@@ -1037,19 +1128,91 @@ def analyze_all_trials_coupling(
         np.isfinite(median_coupling_delays_ms)
     ]
 
+    median_trial_median_strength = (
+        np.median(valid_trial_strengths)
+        if len(valid_trial_strengths) else np.nan
+    )
+
+    # Check whether each neuron fired at least once across all trials and time bins
+    neuron_fired_A = np.any(tensor_A > 0, axis=(0, 2))
+    n_firing_A = np.sum(neuron_fired_A)
+
+    if plot_strengths_session:
+
+        values = valid_trial_strengths
+
+        if len(values) > 0:
+
+            plt.figure(figsize=(8, 5))
+            plt.hist(values, bins=30, color="pink", edgecolor="black")
+
+            plt.axvline(
+                median_trial_median_strength,
+                linestyle="--",
+                label=f"Median = {median_trial_median_strength:.4g}",
+            )
+
+            plt.xlabel("Trial median coupling strength (stPR at zero lag)")
+            plt.ylabel("Number of trials")
+
+            plt.title(
+                f"Coupling strength across session {session_id} | "
+                f"{condition} | "
+                f"Population A: {subpopulation_A} "
+                f"(n = {n_firing_A}) | "
+                f"Population B: {subpopulation_B} "
+                f"(n = {tensor_B.shape[1]})"
+            )
+
+            plt.legend()
+            plt.tight_layout()
+            plt.show()
+        
+    max_lag_bins = int(round(max_lag_ms / bin_size_ms))
+    lags_ms = np.arange(-max_lag_bins, max_lag_bins + 1) * bin_size_ms
+
+    if len(median_stpr_profiles) > 0:
+
+        median_stpr_profiles = np.asarray(median_stpr_profiles, dtype=float)
+        median_stpr_session = np.nanmedian(median_stpr_profiles, axis=0)
+
+    else:
+
+        median_stpr_profiles = np.empty((0, len(lags_ms)))
+        median_stpr_session = np.full(len(lags_ms), np.nan)
+
+    if plot_median_stpr_session:
+        
+        title_prefix = f"{condition} Trials | Population A: {subpopulation_A} (n= {n_firing_A}) - Population B: {subpopulation_B} (n = {tensor_B.shape[1]})"
+
+        plt.figure(figsize=(8, 4))
+        plt.plot(lags_ms, median_stpr_session)
+        plt.axvline(0, linestyle="--", color="black", label="Zero lag")
+        plt.xlabel("Time lag (ms)")
+        plt.ylabel("stPR")
+        plt.title(f"Median stPR profile across session {session_id}| {title_prefix}")
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+        #plot median_stpr_session
+
     return {
         "trial_results": trial_results,
         "trial_ids": np.asarray(trial_ids),
+        "n_analyzed_trials": sum(
+            r["status"] == "analyzed" for r in trial_results
+        ),
+        "n_skipped_trials": len(skipped_trial_ids),
+        "skipped_trial_ids": np.asarray(skipped_trial_ids),
         "median_coupling_strengths": median_coupling_strengths,
         "median_coupling_delays_ms": median_coupling_delays_ms,
+        "median_stpr_profiles": median_stpr_profiles,
+        "median_stpr_session": median_stpr_session,
         "mean_trial_median_strength": (
             np.mean(valid_trial_strengths)
             if len(valid_trial_strengths) else np.nan
         ),
-        "median_trial_median_strength": (
-            np.median(valid_trial_strengths)
-            if len(valid_trial_strengths) else np.nan
-        ),
+        "median_trial_median_strength": median_trial_median_strength,
         "pooled_median_coupling_strength": summarize_coupling(
             all_coupling_strengths
         ),
@@ -1066,7 +1229,6 @@ def analyze_all_trials_coupling(
         ),
         "all_coupling_strengths": all_coupling_strengths,
         "all_coupling_delays_ms": all_coupling_delays_ms,
-        "n_analyzed_trials": len(trial_results),
         "n_valid_strength_measurements": int(
             np.isfinite(all_coupling_strengths).sum()
         ),
