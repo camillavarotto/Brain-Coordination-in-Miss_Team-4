@@ -6,13 +6,48 @@ Tensors must have shape:
 
 The rows of neuron_metadata_A must be in exactly the same order as
 the neuron axis of tensor_A.
-"""
 
-#TODO insert subpopulation names in the plot
+Optional labelling arguments (`condition`, `subpopulation_A`,
+`subpopulation_B`) and `plot_median_stpr` only affect plots and the
+returned dictionaries. They never change the coupling calculation.
+"""
 
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import butter, sosfiltfilt
+
+
+# ============================================================
+# TITLE HELPERS (presentation only)
+# ============================================================
+
+def _trial_label(trial_id, condition=None):
+    """'Trial 1 (Hit)' or 'Trial 1' if no condition is given."""
+    label = f"Trial {trial_id}"
+    if condition is not None:
+        label += f" ({condition})"
+    return label
+
+
+def _population_label(subpopulation_A=None, n_A=None,
+                      subpopulation_B=None, n_B=None):
+    """'Population A: ALM (n = 75) | Population B: wM2 (n = 80)'."""
+    parts = []
+    if subpopulation_A is not None:
+        text = f"Population A: {subpopulation_A}"
+        if n_A is not None:
+            text += f" (n = {n_A})"
+        parts.append(text)
+    if subpopulation_B is not None:
+        text = f"Population B: {subpopulation_B}"
+        if n_B is not None:
+            text += f" (n = {n_B})"
+        parts.append(text)
+    return " | ".join(parts)
+
+
+def _join_title(*parts):
+    return " | ".join(p for p in parts if p)
 
 
 # ============================================================
@@ -32,6 +67,8 @@ def analyze_trial_coupling(
     plot_strengths=True,
     plot_each_neuron=False,
     plot_delays=False,
+    plot_median_stpr=False,
+    condition=None,
     trial_id_col="trial_number",
     tensor_trial_idx_col="tensor_trial_idx",
     neuron_id_col="neuron_id",
@@ -55,130 +92,45 @@ def analyze_trial_coupling(
 
     Parameters
     ----------
-    trial_id : int, str, or other scalar identifier
-        Original trial identifier. It is matched against the column named
-        by `trial_id_col`. This is not the tensor row index.
-
+    trial_id : scalar
+        Original trial identifier, matched against `trial_id_col`.
+        This is not the tensor row index.
     trial_metadata : pandas.DataFrame
         Table linking original trial identifiers to tensor row indices.
-        It must contain the columns named by `trial_id_col` and
-        `tensor_trial_idx_col`. The selected original trial ID must occur
-        exactly once.
-
     tensor_A : array-like, shape (n_trials, n_neurons_A, n_time_bins)
-        Binned activity for population A. The second axis defines the
-        neuron order used to align `neuron_metadata_A`.
-
+        Binned activity for population A.
     tensor_B : array-like, shape (n_trials, n_neurons_B, n_time_bins)
-        Binned activity for population B. Its trial and time axes must
-        correspond to those of `tensor_A`.
-
+        Binned activity for population B (same trials and time axis as A).
     neuron_metadata_A : pandas.DataFrame or None
-        Metadata for population A. When provided, it must have exactly
-        one row per neuron in `tensor_A`, in the same order as the tensor's
-        neuron axis. It must contain the column named by `neuron_id_col`.
-        If the column named by `tensor_neuron_idx_col` is present, its value
-        is returned as the tensor index; otherwise the row position is
-        used. If metadata are None, the local neuron position is used for
-        both the reported neuron ID and tensor index.
-
-    subpopulation_A : str
-        Label for the population whose neurons are analysed individually.
-        It is stored in the result dictionary and used in validation
-        messages.
-
-    subpopulation_B : str
-        Label for the population whose activity is used as the reference
-        population signal. It is stored in the result dictionary and used
-        in validation messages.
-
+        One row per neuron in `tensor_A`, in tensor order.
+    subpopulation_A, subpopulation_B : str
+        Labels of the two populations (used in results and plot titles).
     bin_size_ms : float, default=1
-        Width of one time bin, in milliseconds. It converts lag-bin
-        positions to milliseconds and is passed to both the stPR and delay
-        calculations. Must be greater than zero.
-
+        Width of one time bin in milliseconds.
     max_lag_ms : float, default=100
-        Maximum absolute lag included in the stPR profile, in milliseconds.
-        The number of bins is calculated as
-        `round(max_lag_ms / bin_size_ms)`. The lag vector includes negative
-        and positive lags and zero.
-
+        Maximum absolute lag in the stPR profile, in milliseconds.
     plot_strengths : bool, default=True
-        If True, plot a histogram of the finite zero-lag coupling strengths
-        for this trial. The title contains the original trial ID. No plot
-        is generated if there are no finite strengths.
-
+        Plot a histogram of the zero-lag coupling strengths of this trial.
     plot_each_neuron : bool, default=False
-        If True, `compute_stpr` generates two plots for every analysed
-        neuron: the stPR-versus-lag profile and the target spikes together
-        with the baseline-centred B population activity. The plot titles
-        include the original trial ID and neuron ID. This can generate
-        many figures for a large population.
-
+        Plot the stPR profile and activity of every analysed neuron.
     plot_delays : bool, default=False
-        If True, plot a histogram of the finite delay estimates for this
-        trial. The title contains the original trial ID.
-
-    trial_id_col : str, default="trial_number"
-        Name of the column in `trial_metadata` that contains the original
-        trial identifiers.
-
-    tensor_trial_idx_col : str, default="tensor_trial_idx"
-        Name of the column in `trial_metadata` that contains the row index
-        used to select the trial from both tensors.
-
-    neuron_id_col : str, default="neuron_id"
-        Name of the column in `neuron_metadata_A` containing the original
-        neuron identifiers.
-
-    tensor_neuron_idx_col : str, default="tensor_neuron_idx"
-        Optional name of the column in `neuron_metadata_A` containing the
-        tensor neuron index. If this column is absent, the metadata row
-        position is returned as the tensor index.
+        Plot a histogram of the delay estimates of this trial.
+    plot_median_stpr : bool, default=False
+        Plot the median stPR profile across analysed neurons (per lag,
+        ignoring NaN). Presentation only.
+    condition : str or None, default=None
+        Behavioural condition (e.g. "Hit" or "Miss"). Only used in plot
+        titles and stored in the results.
+    trial_id_col, tensor_trial_idx_col, neuron_id_col, tensor_neuron_idx_col : str
+        Column names in the metadata tables.
 
     Returns
     -------
     results : dict
-        Result dictionary with these entries:
-
-        trial_id : scalar
-            Original trial identifier supplied to the function.
-
-        trial_idx : int
-            Row index selected from `tensor_A` and `tensor_B`.
-
-        subpopulation_A, subpopulation_B : str
-            Population labels supplied to the function.
-
-        neuron_results : list of dict
-            One dictionary per neuron in A that was analysed. Each entry
-            contains `neuron_id`, `tensor_neuron_idx`, `coupling_strength`,
-            `coupling_delay_ms`, `lags_ms`, `stpr`, and `filtered_stpr`.
-            The `stpr` and `filtered_stpr` entries are arrays aligned to
-            `lags_ms`.
-
-        coupling_strengths : numpy.ndarray, shape (n_analyzed_neurons,)
-            Zero-lag stPR value for each analysed neuron. Values are not
-            converted to absolute values; negative values are retained.
-
-        median_coupling_strength : float
-            Median of the finite values in `coupling_strengths`. NaN is
-            returned if there are no finite values.
-
-        coupling_delays_ms : numpy.ndarray, shape (n_analyzed_neurons,)
-            Delay estimate for each analysed neuron, in milliseconds.
-
-        median_coupling_delay_ms : float
-            Median of the finite values in `coupling_delays_ms`. NaN is
-            returned if there are no finite values. This field is also used
-            by `analyze_all_trials_coupling`.
-
-        n_analyzed_neurons : int
-            Number of neurons for which the function computed an stPR
-            profile (neurons with activity sum equal to zero are excluded).
-
-        n_skipped_neurons : int
-            Number of neurons skipped because their activity sum was zero.
+        trial_id, trial_idx, condition, subpopulation_A, subpopulation_B,
+        neuron_results, coupling_strengths, median_coupling_strength,
+        coupling_delays_ms, median_coupling_delay_ms, lags_ms,
+        median_stpr, n_analyzed_neurons, n_skipped_neurons.
     """
 
     # 1. Map the original trial ID to its tensor row
@@ -228,6 +180,7 @@ def analyze_trial_coupling(
     # 3. Extract the selected trial: (neurons, time bins)
     activity_A = tensor_A[trial_idx]
     activity_B = tensor_B[trial_idx]
+    n_B = activity_B.shape[0]
 
     neuron_results = []
     n_skipped_neurons = 0
@@ -260,6 +213,9 @@ def analyze_trial_coupling(
             plot_activity=plot_each_neuron,
             trial_id=trial_id,
             neuron_id=neuron_id,
+            subpopulation_A=subpopulation_A,
+            subpopulation_B=subpopulation_B,
+            condition=condition,
         )
 
         # Coupling strength is the stPR value at zero lag
@@ -289,6 +245,12 @@ def analyze_trial_coupling(
             "filtered_stpr": filtered_stpr,
         })
 
+    n_analyzed = len(neuron_results)
+    trial_text = _trial_label(trial_id, condition)
+    population_text = _population_label(
+        subpopulation_A, n_analyzed, subpopulation_B, n_B
+    )
+
     # 5. Summarize zero-lag coupling strengths
     all_strengths = np.asarray(
         [result["coupling_strength"] for result in neuron_results],
@@ -301,9 +263,35 @@ def analyze_trial_coupling(
             all_strengths,
             median_strength,
             trial_id=trial_id,
+            condition=condition,
+            population_text=population_text,
         )
 
-    # 6. Collect and summarize coupling delays
+    # 6. Median stPR profile across neurons (presentation only)
+    if neuron_results:
+        lags_ms = neuron_results[0]["lags_ms"]
+        stpr_matrix = np.vstack([r["stpr"] for r in neuron_results])
+        with np.errstate(all="ignore"):
+            all_nan = np.all(~np.isfinite(stpr_matrix), axis=0)
+            median_stpr = np.full(stpr_matrix.shape[1], np.nan)
+            if (~all_nan).any():
+                median_stpr[~all_nan] = np.nanmedian(
+                    stpr_matrix[:, ~all_nan], axis=0
+                )
+    else:
+        max_lag_bins = int(round(max_lag_ms / bin_size_ms))
+        lags_ms = np.arange(-max_lag_bins, max_lag_bins + 1) * bin_size_ms
+        median_stpr = np.full(len(lags_ms), np.nan)
+
+    if plot_median_stpr and np.isfinite(median_stpr).any():
+        plot_median_stpr_profile(
+            lags_ms,
+            median_stpr,
+            title=_join_title("Median stPR profile", trial_text,
+                              population_text),
+        )
+
+    # 7. Collect and summarize coupling delays
     all_delays = np.asarray(
         [result["coupling_delay_ms"] for result in neuron_results],
         dtype=float,
@@ -311,11 +299,15 @@ def analyze_trial_coupling(
     median_delay = summarize_coupling(all_delays)
 
     if plot_delays and np.isfinite(all_delays).any():
-        plot_coupling_delay_histogram(all_delays, trial_id=trial_id)
+        plot_coupling_delay_histogram(
+            all_delays, trial_id=trial_id, condition=condition,
+            population_text=population_text,
+        )
 
     return {
         "trial_id": trial_id,
         "trial_idx": trial_idx,
+        "condition": condition,
         "subpopulation_A": subpopulation_A,
         "subpopulation_B": subpopulation_B,
         "neuron_results": neuron_results,
@@ -323,7 +315,9 @@ def analyze_trial_coupling(
         "median_coupling_strength": median_strength,
         "coupling_delays_ms": all_delays,
         "median_coupling_delay_ms": median_delay,
-        "n_analyzed_neurons": len(neuron_results),
+        "lags_ms": lags_ms,
+        "median_stpr": median_stpr,
+        "n_analyzed_neurons": n_analyzed,
         "n_skipped_neurons": n_skipped_neurons,
     }
 
@@ -341,6 +335,9 @@ def compute_stpr(
     plot_activity=False,
     trial_id=None,
     neuron_id=None,
+    subpopulation_A=None,
+    subpopulation_B=None,
+    condition=None,
 ):
     """
     Compute the spike-triggered population-rate (stPR) profile for one
@@ -353,54 +350,31 @@ def compute_stpr(
     Parameters
     ----------
     target_activity : array-like, shape (n_time_bins,)
-        Binned spike counts of one target neuron in population A. Bins
-        with values greater than zero are treated as spike-containing
-        bins. The spike count in each such bin is used as a weight in the
-        average.
-
+        Binned spike counts of one target neuron in population A. The
+        spike count in each bin is used as a weight in the average.
     population_activity : array-like, shape (n_neurons_B, n_time_bins)
         Binned spike counts for all neurons in population B during the
         same trial and time bins as `target_activity`.
-
     max_lag_ms : float, default=100
-        Maximum absolute lag to calculate, in milliseconds. It is
-        converted to bins using `round(max_lag_ms / bin_size_ms)`. Both
-        endpoints and zero are included in the lag vector.
-
+        Maximum absolute lag in milliseconds.
     bin_size_ms : float, default=1
-        Duration of each time bin in milliseconds. Must be positive.
-
+        Duration of each time bin in milliseconds.
     plot_stpr : bool, default=False
-        If True, plot the calculated stPR values against lag in
-        milliseconds. A vertical dashed line marks zero lag. The title
-        includes `trial_id` and `neuron_id`.
-
+        Plot the stPR values against lag.
     plot_activity : bool, default=False
-        If True, plot two panels sharing a time axis. The upper panel marks
-        target-neuron spike-containing bins. The lower panel shows the
-        summed B activity after subtracting each B neuron's mean. A dashed
-        horizontal line marks zero baseline in the lower panel.
-
-    trial_id : scalar or None, default=None
-        Optional original trial identifier used only in plot titles. It
-        does not affect the calculation.
-
-    neuron_id : scalar or None, default=None
-        Optional original neuron identifier used only in plot titles. It
-        does not affect the calculation.
+        Plot target spikes and the baseline-centred B population activity.
+    trial_id, neuron_id : scalar or None
+        Only used in plot titles.
+    subpopulation_A, subpopulation_B : str or None
+        Population names, only used in plot titles.
+    condition : str or None
+        Behavioural condition ("Hit"/"Miss"), only used in plot titles.
 
     Returns
     -------
     lags_ms : numpy.ndarray, shape (2 * max_lag_bins + 1,)
-        Lag positions in milliseconds, increasing from the most negative
-        lag to the most positive lag and including zero.
-
     stpr : numpy.ndarray, same shape as `lags_ms`
-        Normalized stPR value at each lag. Positive values indicate that
-        the sampled summed B activity is above its trial-wide baseline at
-        the relevant time relative to target spikes; negative values
-        indicate that it is below baseline. A lag remains NaN if it has
-        no valid target-spike samples.
+        Normalized stPR value at each lag (NaN if no valid samples).
     """
 
     target_activity = np.asarray(target_activity, dtype=float)
@@ -461,7 +435,17 @@ def compute_stpr(
             spike_weights * population_values
         ) / (spike_weights.sum() * denominator)
 
-    title_prefix = f"Trial {trial_id} | Neuron {neuron_id}"
+    # ---- Titles (presentation only) ----
+    neuron_text = f"Neuron {neuron_id}"
+    if subpopulation_A is not None:
+        neuron_text += f" from Population A: {subpopulation_A}"
+    population_B_text = _population_label(
+        None, None, subpopulation_B,
+        population_activity.shape[0] if subpopulation_B is not None else None,
+    )
+    title_prefix = _join_title(
+        _trial_label(trial_id, condition), neuron_text, population_B_text
+    )
 
     if plot_stpr:
         plt.figure(figsize=(8, 4))
@@ -508,27 +492,8 @@ def extract_coupling_strength(lags_ms, stpr):
     """
     Extract coupling strength as the stPR value at zero milliseconds.
 
-    In this analysis, coupling strength is defined specifically as the
-    stPR value at zero lag. This function does not find the maximum of the
-    stPR profile or take its absolute value.
-
-    Parameters
-    ----------
-    lags_ms : array-like, shape (n_lags,)
-        Lag coordinates in milliseconds, normally returned by
-        `compute_stpr`. The array must contain a value numerically close
-        to zero.
-
-    stpr : array-like, shape (n_lags,)
-        stPR value corresponding to each entry in `lags_ms`. The two
-        arrays are expected to have matching lengths.
-
-    Returns
-    -------
-    coupling_strength : scalar
-        The stPR value at the first lag position for which
-        `np.isclose(lags_ms, 0)` is True. The value may be positive,
-        negative, or NaN.
+    This does not find the maximum of the stPR profile or take its
+    absolute value. The returned value may be positive, negative, or NaN.
     """
 
     lags_ms = np.asarray(lags_ms)
@@ -543,24 +508,8 @@ def extract_coupling_strength(lags_ms, stpr):
 
 def summarize_coupling(coupling_values):
     """
-    Return the median of the finite values in a collection of measurements.
-
-    The helper is used for both zero-lag coupling strengths and coupling
-    delay estimates. It removes NaN and positive or negative infinity
-    before calculating the median. Negative finite values are retained.
-
-    Parameters
-    ----------
-    coupling_values : array-like
-        Numeric values to summarize. In this script, the input is usually
-        a one-dimensional array containing one measurement per neuron or
-        one measurement per trial.
-
-    Returns
-    -------
-    median_value : float
-        Median of all finite input values. Returns `np.nan` if the input
-        is empty or contains no finite values.
+    Return the median of the finite values (NaN if there are none).
+    Negative finite values are retained.
     """
 
     values = np.asarray(coupling_values, dtype=float)
@@ -585,41 +534,9 @@ def compute_coupling_delay(
     """
     Estimate a descriptive delay from the shape of an stPR profile.
 
-    The function low-pass filters the stPR profile and calculates the
-    centre of mass of the filtered curve after min-max normalization. The
-    normalization maps the profile to non-negative weights between zero
-    and one; the lag values are then averaged using those weights.
-
-    Parameters
-    ----------
-    lags_ms : array-like, shape (n_lags,)
-        Lag coordinates in milliseconds corresponding to the stPR samples.
-        They are expected to be ordered and equally spaced according to
-        `bin_size_ms`; this spacing is not explicitly checked.
-
-    stpr : array-like, shape (n_lags,)
-        stPR profile to filter. It must have the same length as
-        `lags_ms`. At least two finite values are required. Non-finite
-        values are interpolated before filtering.
-
-    cutoff_hz : float, default=20
-        Low-pass filter cutoff frequency in hertz. It must be greater
-        than zero and below the Nyquist frequency.
-
-    bin_size_ms : float, default=1
-        Time between adjacent samples, in milliseconds. The sampling rate
-        passed to SciPy is calculated as `1000 / bin_size_ms` hertz.
-
-    Returns
-    -------
-    delay_ms : float
-        Centre-of-mass lag in milliseconds. Returns NaN if the filtered
-        profile is effectively constant or if the normalized weights sum
-        to approximately zero.
-
-    filtered_stpr : numpy.ndarray, shape (n_lags,)
-        Low-pass-filtered stPR values before min-max normalization. This
-        is the profile used to calculate the delay.
+    The stPR profile is low-pass filtered, min-max normalized to [0, 1],
+    and its centre of mass (in ms) is returned together with the filtered
+    profile. Returns NaN delay if the filtered profile is constant.
     """
 
     lags_ms = np.asarray(lags_ms, dtype=float)
@@ -687,40 +604,10 @@ def plot_coupling_strength_histogram(
     median,
     trial_id=None,
     bins=30,
+    condition=None,
+    population_text=None,
 ):
-    """
-    Plot a histogram of zero-lag coupling strengths across neurons.
-
-    Non-finite values are removed before plotting. A vertical dashed line
-    marks the median value passed to the function. The figure title
-    includes the trial identifier so that plots from different trials
-    can be distinguished.
-
-    Parameters
-    ----------
-    all_strengths : array-like
-        Coupling-strength measurements, normally one zero-lag stPR value
-        per analysed neuron in a trial.
-
-    median : float
-        Median coupling strength to show as a vertical reference line.
-        Normally this is the finite median calculated by
-        `summarize_coupling` from `all_strengths`.
-
-    trial_id : scalar or None, default=None
-        Original trial identifier displayed in the figure title.
-
-    bins : int or array-like, default=30
-        Histogram bin specification passed directly to
-        `matplotlib.pyplot.hist`. An integer gives the number of bins; an
-        array-like value can specify bin edges.
-
-    Returns
-    -------
-    None
-        Displays a Matplotlib figure. If no finite strengths are supplied,
-        prints a message and returns without displaying a histogram.
-    """
+    """Histogram of zero-lag coupling strengths across neurons."""
 
     values = np.asarray(all_strengths, dtype=float)
     values = values[np.isfinite(values)]
@@ -738,40 +625,31 @@ def plot_coupling_strength_histogram(
     )
     plt.xlabel("Coupling strength (stPR at zero lag)")
     plt.ylabel("Number of neurons")
-    plt.title(f"Coupling strength distribution | Trial {trial_id}")
+    plt.title(_join_title("Coupling strength distribution",
+                          _trial_label(trial_id, condition),
+                          population_text))
     plt.legend()
     plt.tight_layout()
     plt.show()
 
 
-def plot_coupling_delay_histogram(delays_ms, trial_id=None, bins=30):
-    """
-    Plot a histogram of coupling-delay estimates across neurons.
+def plot_median_stpr_profile(lags_ms, median_stpr, title="Median stPR profile"):
+    """Median stPR profile across neurons against lag."""
 
-    Non-finite delay estimates are removed before plotting. The figure
-    contains a dashed vertical line at zero milliseconds and a dotted
-    vertical line at the median of the finite delay estimates. The title
-    includes the original trial identifier.
+    plt.figure(figsize=(8, 4))
+    plt.plot(lags_ms, median_stpr)
+    plt.axvline(0, linestyle="--", color="black", label="Zero lag")
+    plt.xlabel("Time lag (ms)")
+    plt.ylabel("stPR")
+    plt.title(title)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
 
-    Parameters
-    ----------
-    delays_ms : array-like
-        Per-neuron coupling-delay estimates in milliseconds, normally
-        returned as `coupling_delays_ms` by `analyze_trial_coupling`.
 
-    trial_id : scalar or None, default=None
-        Original trial identifier displayed in the figure title.
-
-    bins : int or array-like, default=30
-        Histogram bin specification passed directly to
-        `matplotlib.pyplot.hist`.
-
-    Returns
-    -------
-    None
-        Displays a Matplotlib figure. If no finite delays are supplied,
-        prints a message and returns without displaying a histogram.
-    """
+def plot_coupling_delay_histogram(delays_ms, trial_id=None, bins=30,
+                                  condition=None, population_text=None):
+    """Histogram of coupling-delay estimates across neurons."""
 
     delays = np.asarray(delays_ms, dtype=float)
     delays = delays[np.isfinite(delays)]
@@ -790,7 +668,9 @@ def plot_coupling_delay_histogram(delays_ms, trial_id=None, bins=30):
     )
     plt.xlabel("Coupling delay (ms)")
     plt.ylabel("Number of neurons")
-    plt.title(f"Coupling delay distribution | Trial {trial_id}")
+    plt.title(_join_title("Coupling delay distribution",
+                          _trial_label(trial_id, condition),
+                          population_text))
     plt.legend()
     plt.tight_layout()
     plt.show()
@@ -812,6 +692,8 @@ def analyze_all_trials_coupling(
     plot_strengths=False,
     plot_each_neuron=False,
     plot_delays=False,
+    plot_median_stpr=False,
+    condition=None,
     trial_id_col="trial_number",
     tensor_trial_idx_col="tensor_trial_idx",
     neuron_id_col="neuron_id",
@@ -820,146 +702,27 @@ def analyze_all_trials_coupling(
     """
     Run the single-trial coupling analysis for every trial in the metadata.
 
-    This function sorts the trial metadata by tensor row index and calls
-    `analyze_trial_coupling` once for each original trial identifier. All
-    per-neuron stPR profiles, coupling strengths, and delay estimates are
-    computed in the single-trial function. The batch function collects
-    those outputs and calculates summaries across trials; it does not
-    recompute the stPR profiles or delay estimates itself.
-
-    Parameters
-    ----------
-    trial_metadata : pandas.DataFrame
-        Trial mapping table. It must contain the columns named by
-        `trial_id_col` and `tensor_trial_idx_col`. Rows are processed in
-        ascending order of the tensor index.
-
-    tensor_A : array-like, shape (n_trials, n_neurons_A, n_time_bins)
-        Binned activity tensor for population A.
-
-    tensor_B : array-like, shape (n_trials, n_neurons_B, n_time_bins)
-        Binned activity tensor for population B. Its trial and time axes
-        must correspond to those of `tensor_A`.
-
-    neuron_metadata_A : pandas.DataFrame or None
-        Metadata for population A, aligned row-by-row with the neuron axis
-        of `tensor_A`. See `analyze_trial_coupling` for the required
-        `neuron_id_col` and optional tensor-index column.
-
-    subpopulation_A : str
-        Label for the target population whose neurons are analysed
-        individually.
-
-    subpopulation_B : str
-        Label for the population used to construct the reference activity.
-
-    bin_size_ms : float, default=1
-        Width of one time bin in milliseconds. Passed to every
-        single-trial analysis.
-
-    max_lag_ms : float, default=100
-        Maximum absolute stPR lag in milliseconds. Passed to every
-        single-trial analysis.
-
-    plot_strengths : bool, default=False
-        If True, plot a zero-lag coupling-strength histogram for each
-        trial. This is passed to `analyze_trial_coupling`.
-
-    plot_each_neuron : bool, default=False
-        If True, create the stPR and activity plots for every analysed
-        neuron in every trial. This can create a large number of figures.
-
-    plot_delays : bool, default=False
-        If True, plot a delay histogram for each trial.
-
-    trial_id_col : str, default="trial_number"
-        Column in `trial_metadata` containing the original trial IDs.
-
-    tensor_trial_idx_col : str, default="tensor_trial_idx"
-        Column in `trial_metadata` containing the tensor row indices.
-
-    neuron_id_col : str, default="neuron_id"
-        Column in `neuron_metadata_A` containing original neuron IDs.
-
-    tensor_neuron_idx_col : str, default="tensor_neuron_idx"
-        Optional column in `neuron_metadata_A` containing tensor neuron
-        indices. If absent, the metadata row position is used.
+    Calls `analyze_trial_coupling` once per trial (in tensor order) and
+    summarizes across trials. `condition` and `plot_median_stpr` are
+    passed through and only affect plots.
 
     Returns
     -------
     batch_results : dict
-        Dictionary containing the per-trial results and across-trial
-        summaries:
-
-        trial_results : list of dict
-            Complete result dictionary from `analyze_trial_coupling` for
-            each processed trial, in ascending tensor-index order.
-
-        trial_ids : numpy.ndarray, shape (n_trials_processed,)
-            Original trial IDs in processing order.
-
-        median_coupling_strengths : numpy.ndarray, shape (n_trials_processed,)
-            Median finite neuron-level coupling strength for each trial.
-            A value is NaN when that trial has no finite strengths.
-
-        median_coupling_delays_ms : numpy.ndarray, shape (n_trials_processed,)
-            Median finite neuron-level delay for each trial, in ms. A value
-            is NaN when that trial has no finite delay estimates.
-
-        mean_trial_median_strength : float
-            Arithmetic mean of the finite per-trial median strengths. Each
-            trial contributes one median, so trials are equally weighted.
-
-        median_trial_median_strength : float
-            Median across the finite per-trial median strengths.
-
-        pooled_median_coupling_strength : float
-            Median of all finite individual-neuron strengths pooled across
-            trials. Unlike the trial-median summaries, trials with more
-            analysed neurons contribute more measurements to this pool.
-
-        mean_trial_median_delay_ms : float
-            Arithmetic mean of the finite per-trial median delays.
-
-        median_trial_median_delay_ms : float
-            Median across finite per-trial median delays.
-
-        pooled_median_coupling_delay_ms : float
-            Median of all finite individual-neuron delay estimates pooled
-            across trials.
-
-        all_coupling_strengths : numpy.ndarray
-            Concatenated individual-neuron strengths from all trials.
-            Non-finite values, if present, are retained in this array.
-
-        all_coupling_delays_ms : numpy.ndarray
-            Concatenated individual-neuron delay estimates from all trials.
-            Non-finite values, if present, are retained in this array.
-
-        n_analyzed_trials : int
-            Number of trial rows processed successfully.
-
-        n_valid_strength_measurements : int
-            Number of finite individual-neuron strength measurements across
-            all processed trials.
-
-        n_valid_delay_measurements : int
-            Number of finite individual-neuron delay measurements across
-            all processed trials.
+        trial_results, trial_ids, median_coupling_strengths,
+        median_coupling_delays_ms, mean_trial_median_strength,
+        median_trial_median_strength, pooled_median_coupling_strength,
+        mean_trial_median_delay_ms, median_trial_median_delay_ms,
+        pooled_median_coupling_delay_ms, all_coupling_strengths,
+        all_coupling_delays_ms, n_analyzed_trials,
+        n_valid_strength_measurements, n_valid_delay_measurements,
+        condition.
 
     Notes
     -----
-    The function provides two distinct ways to summarize across trials:
-
-    1. Trial-level summaries (mean or median of trial medians): each trial
-       contributes one value, regardless of how many neurons were analysed
-       in that trial.
-    2. Pooled summaries: all individual-neuron measurements are combined
-       first, so trials with more analysed neurons contribute more values.
-
-    These quantities answer different questions and should not be treated
-    as interchangeable. Delay summaries inherit the interpretation limits
-    of `compute_coupling_delay`.
+    Trial-level summaries (mean/median of trial medians) weight each trial
+    equally; pooled summaries combine all neuron measurements first, so
+    trials with more analysed neurons contribute more values.
     """
 
     required_cols = [trial_id_col, tensor_trial_idx_col]
@@ -995,6 +758,8 @@ def analyze_all_trials_coupling(
             plot_strengths=plot_strengths,
             plot_each_neuron=plot_each_neuron,
             plot_delays=plot_delays,
+            plot_median_stpr=plot_median_stpr,
+            condition=condition,
             trial_id_col=trial_id_col,
             tensor_trial_idx_col=tensor_trial_idx_col,
             neuron_id_col=neuron_id_col,
@@ -1038,6 +803,7 @@ def analyze_all_trials_coupling(
     ]
 
     return {
+        "condition": condition,
         "trial_results": trial_results,
         "trial_ids": np.asarray(trial_ids),
         "median_coupling_strengths": median_coupling_strengths,

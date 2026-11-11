@@ -1,3 +1,4 @@
+from __future__ import annotations
 """BIO493 coupling core (trimmed).
 
 Preserves the existing per-trial Camille stPR calculation and pooled estimator.
