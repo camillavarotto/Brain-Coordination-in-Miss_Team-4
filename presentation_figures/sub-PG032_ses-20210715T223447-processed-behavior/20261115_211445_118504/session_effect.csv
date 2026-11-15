@@ -1,0 +1,2 @@
+session,reference,population,metric,baseline,window_start_s,window_end_s,bin_size_ms,n_hit,n_miss,delta_hit_minus_miss,p_label_shuffle
+sub-PG032_ses-20210715T223447-processed-behavior,ALM,wM2,median across trials of per-trial neuron-median raw zero-lag stPR,within_trial,0.2,1.0,10,74,26,0.021849388299497167,0.08691308691308691

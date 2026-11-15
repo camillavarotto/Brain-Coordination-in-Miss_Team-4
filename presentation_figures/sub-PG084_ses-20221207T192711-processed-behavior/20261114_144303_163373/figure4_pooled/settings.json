@@ -1,0 +1,42 @@
+[
+  {
+    "session": "sub-PG084_ses-20221207T192711-processed-behavior",
+    "reference": "ALM",
+    "population": "wM2",
+    "reference_layer": "all",
+    "population_layer": "all",
+    "condition": "Hit",
+    "window_start_s": 0.2,
+    "window_end_s": 1.0,
+    "bin_size_ms": 10,
+    "baseline": "across_trials",
+    "mode": "pooled",
+    "min_spikes": 10,
+    "seed": 493,
+    "n_trials": 137,
+    "n_neurons_tested": 132,
+    "n_shuffles": 1000,
+    "observed_median": 0.02461378662075405,
+    "p_value": 0.01098901098901099
+  },
+  {
+    "session": "sub-PG084_ses-20221207T192711-processed-behavior",
+    "reference": "ALM",
+    "population": "wM2",
+    "reference_layer": "all",
+    "population_layer": "all",
+    "condition": "Miss",
+    "window_start_s": 0.2,
+    "window_end_s": 1.0,
+    "bin_size_ms": 10,
+    "baseline": "across_trials",
+    "mode": "pooled",
+    "min_spikes": 10,
+    "seed": 493,
+    "n_trials": 13,
+    "n_neurons_tested": 108,
+    "n_shuffles": 1000,
+    "observed_median": 0.061964055928934336,
+    "p_value": 0.016983016983016984
+  }
+]

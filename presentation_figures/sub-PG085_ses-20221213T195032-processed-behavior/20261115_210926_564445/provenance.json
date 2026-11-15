@@ -1,0 +1,33 @@
+{
+  "mode": "nwb",
+  "created_utc": "2026-11-15T20:09:26.591124+00:00",
+  "quiet_trial_filter": false,
+  "early_licks_excluded": true,
+  "metric": "median across trials of per-trial neuron-median raw zero-lag stPR",
+  "baseline": "within_trial",
+  "n_label_shuffles": 1000,
+  "seed": 493,
+  "source_files_sha256": {
+    "shuffle_detailed.py": "37c681094dfecc7570ce6613a8e90473aca5fc98ece282c14e9702c7a58c40fe",
+    "helper_functions.py": "2ca5b41a82211de28186fcf20434b58fb4fb166e734e1bc5e610b4a89477174d",
+    "simple_exploratory.py": "8ad4b233f4828cae7e70653da47ecf600340e78e9a611c9ad59fed2dc93bb66c",
+    "extract_data_functions.py": "0fea45b83f9854d99ca4b855cf13448dbd1bebc2a0742499ab07ea74f8c2db44",
+    "statistics_functions.py": "3d1035d8a79221079e48c812e83bf0af778c25e628ae48445a4de28410d14624",
+    "layer_statistics.py": "a847b5ea01de7a25c4ffc00c91dee9e06cb546c8c67c5b9c6dae9eda11da9b48",
+    "hit_miss_functions.py": "9e1ad7316c24222019eb318ed4690dc7b7e7f3ab939199901fc86ac07aa3a599",
+    "analysis_functions.py": "5396abcb81699421d6f4a58726a249152998f93a774559ce9974568abc9e9abb",
+    "coupling_pipeline.py": "4972d69abd04f0d92b3c2e3962934846ed8a515221347ae20cf7f84074e42394"
+  },
+  "nwb_file": {
+    "path": "/Users/elena/Library/CloudStorage/OneDrive-epfl.ch/Documents/Project-Design/Brain-Coordination-in-Miss_Team-4/data/sub-PG085_ses-20221213T195032-processed-behavior.nwb",
+    "size_bytes": 409804302
+  },
+  "session": "sub-PG085_ses-20221213T195032-processed-behavior",
+  "reference": "ALM",
+  "population": "wM2",
+  "window_start_s": 0.2,
+  "window_end_s": 1.0,
+  "bin_size_ms": 10,
+  "min_spikes_per_trial": 1,
+  "min_valid_neurons_per_trial": 1
+}

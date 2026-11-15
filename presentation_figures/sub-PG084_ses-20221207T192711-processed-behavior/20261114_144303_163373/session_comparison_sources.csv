@@ -1,0 +1,3 @@
+mouse,session,n_hit,n_miss,delta_hit_minus_miss,p_label_shuffle,run,source_csv
+PG083,sub-PG083_ses-20221125T180851-processed-behavior,93,34,-0.0211418457261237,0.0219780219780219,20261114_143427_001416,/Users/elena/Library/CloudStorage/OneDrive-epfl.ch/Documents/Project-Design/Brain-Coordination-in-Miss_Team-4/presentation_figures/sub-PG083_ses-20221125T180851-processed-behavior/20261114_143427_001416/session_effect.csv
+PG084,sub-PG084_ses-20221207T192711-processed-behavior,137,13,0.0034171808258186,0.7652347652347652,20261114_144303_163373,/Users/elena/Library/CloudStorage/OneDrive-epfl.ch/Documents/Project-Design/Brain-Coordination-in-Miss_Team-4/presentation_figures/sub-PG084_ses-20221207T192711-processed-behavior/20261114_144303_163373/session_effect.csv
