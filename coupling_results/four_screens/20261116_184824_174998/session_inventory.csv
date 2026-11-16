@@ -1,0 +1,35 @@
+session,included,status,reason,n_jobs_completed,n_jobs_failed,mouse,n_hit,n_miss,qualifying_regions,n_qualifying_regions,ALM_layers,wM2_layers
+sub-PG019_ses-20200904T224847-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG019,47,88,wS2,1,,
+sub-PG019_ses-20200906T175456-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG019,72,47,wS1,1,,
+sub-PG027_ses-20210403T115220-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG027,81,36,wS1,1,,
+sub-PG027_ses-20210404T111739-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG027,68,36,wS1,1,,
+sub-PG028_ses-20210318T163504-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG028,136,17,wS1;wS2,2,,
+sub-PG028_ses-20210319T135422-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG028,117,54,wS1;wS2,2,,
+sub-PG030_ses-20210405T163808-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG030,92,12,wS1;wS2,2,,
+sub-PG030_ses-20210406T164509-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG030,66,10,wS1;wS2,2,,
+sub-PG030_ses-20210407T211250-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG030,72,10,ALM,1,,
+sub-PG030_ses-20210408T223046-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG030,39,2,ALM;wM2,2,,
+sub-PG032_ses-20210711T175822-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG032,76,20,wS1;wS2,2,,
+sub-PG032_ses-20210712T185829-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG032,67,33,wS1;wS2,2,,
+sub-PG032_ses-20210715T223447-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG032,74,26,ALM;wM2,2,,
+sub-PG038_ses-20210316T152753-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG038,72,19,wS1,1,,
+sub-PG038_ses-20210317T180556-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG038,46,17,,0,,
+sub-PG061_ses-20220211T222307-processed-behavior,True,computed,,12,0,PG061,103,23,tjM1;wM2;wS1;wS2,4,,
+sub-PG061_ses-20220212T233813-processed-behavior,True,computed,,12,0,PG061,84,44,A1;tjM1;wM2;wS2,4,,
+sub-PG062_ses-20220206T200225-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG062,49,16,tjM1;wM2;wS2,3,,
+sub-PG062_ses-20220207T213136-processed-behavior,True,computed,,12,0,PG062,53,20,A1;tjM1;wM2;wS1,4,,
+sub-PG064_ses-20220209T222403-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG064,126,0,tjM1,1,,
+sub-PG064_ses-20220210T183214-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG064,63,0,tjM1,1,,
+sub-PG076_ses-20220502T140636-processed-behavior,False,excluded,Too few qualifying regions,0,0,PG076,117,38,,0,,
+sub-PG082_ses-20221113T145317-processed-behavior,True,computed,,24,0,PG082,113,21,A1;ALM;wM2;wS1,4,5;2/3,5;6a;2/3
+sub-PG082_ses-20221114T163239-processed-behavior,True,computed,,24,0,PG082,48,14,A1;ALM;wM2;wS1,4,5;2/3,5;2/3;6a
+sub-PG082_ses-20221120T182616-processed-behavior,True,computed,,36,0,PG082,99,23,A1;ALM;wM2;wS1,4,5;2/3;6a,5;6a;2/3;1
+sub-PG083_ses-20221125T180851-processed-behavior,True,computed,,20,0,PG083,93,34,ALM;wM2;wS1;wS2,4,5;6a,5;6a
+sub-PG083_ses-20221129T153120-processed-behavior,True,computed,,44,0,PG083,68,23,A1;ALM;wM2;wS1;wS2,5,5;6a;2/3,5;2/3;6a;1
+sub-PG083_ses-20221130T230127-processed-behavior,True,computed,,38,0,PG083,101,19,A1;ALM;wM2;wS1;wS2,5,5;2/3;6a,5;2/3;6a
+sub-PG084_ses-20221206T162236-processed-behavior,True,computed,,32,0,PG084,85,17,A1;ALM;wM2;wS1;wS2,5,5;6a;2/3,5;6a
+sub-PG084_ses-20221207T192711-processed-behavior,True,computed,,24,0,PG084,137,13,A1;ALM;wM2;wS1;wS2,5,5;6a,5
+sub-PG084_ses-20221208T224009-processed-behavior,True,computed,,32,0,PG084,106,20,A1;ALM;wM2;wS1;wS2,5,5;2/3;6a,5;2/3
+sub-PG085_ses-20221213T195032-processed-behavior,True,computed,,44,0,PG085,75,30,A1;ALM;wM2;wS1;wS2,5,5;6a;2/3;1,5;2/3;6a
+sub-PG085_ses-20221214T211712-processed-behavior,True,computed,,26,0,PG085,92,17,A1;ALM;wM2;wS1;wS2,5,5;6a;2/3,5
+sub-PG085_ses-20221215T222439-processed-behavior,True,computed,,36,0,PG085,62,27,A1;ALM;wM2;wS1;wS2,5,5;6a;2/3;1,5;2/3

@@ -1,0 +1,32 @@
+{
+  "parameters": {
+    "sessions": null,
+    "regions": null,
+    "bin_size_ms": 10,
+    "window_start": 0.2,
+    "window_end": 1.0,
+    "min_neurons_region": 16,
+    "min_regions_per_session": 4,
+    "min_neurons_layer": 20,
+    "min_trials": 10,
+    "n_shuffles_pairing": 1000,
+    "n_shuffles_labels": 1000,
+    "seed": 493,
+    "alpha": 0.05,
+    "mode": "non_pooled",
+    "min_spikes_per_trial": 1,
+    "min_valid_neurons_per_trial": 1,
+    "save_per_trial": false
+  },
+  "source_sha256": {
+    "analysis_functions.py": "5396abcb81699421d6f4a58726a249152998f93a774559ce9974568abc9e9abb",
+    "extract_data_functions.py": "0fea45b83f9854d99ca4b855cf13448dbd1bebc2a0742499ab07ea74f8c2db44",
+    "hit_miss_functions.py": "9e1ad7316c24222019eb318ed4690dc7b7e7f3ab939199901fc86ac07aa3a599",
+    "layer_statistics.py": "a847b5ea01de7a25c4ffc00c91dee9e06cb546c8c67c5b9c6dae9eda11da9b48",
+    "coupling_pipeline.py": "4972d69abd04f0d92b3c2e3962934846ed8a515221347ae20cf7f84074e42394"
+  },
+  "complete": true,
+  "completed_jobs": 416,
+  "failed_jobs": 0,
+  "original_compute_stpr_check_passed": true
+}
