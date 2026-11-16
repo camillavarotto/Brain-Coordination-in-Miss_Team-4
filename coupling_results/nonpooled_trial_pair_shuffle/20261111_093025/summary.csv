@@ -1,3 +1,0 @@
-session,reference,population,reference_layer,population_layer,condition,mode,bin_size_ms,window_start_s,window_end_s,min_spikes_per_trial,min_valid_neurons_per_trial,n_trials,n_excluded_trials,n_shuffles,seed,alternative,observed_median,null_mean,p_value
-sub-PG083_ses-20221125T180851-processed-behavior,ALM,wM2,all,all,Hit,non_pooled,10,0.2,1.0,1,1,93,0,1000,493,greater,0.021003748143608024,-0.0026663032083336542,0.000999000999000999
-sub-PG083_ses-20221125T180851-processed-behavior,ALM,wM2,all,all,Miss,non_pooled,10,0.2,1.0,1,1,34,0,1000,493,greater,0.042145593869731726,0.00961390215367185,0.002997002997002997
