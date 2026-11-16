@@ -278,15 +278,28 @@ def run_layer_statistics(data, comparisons, n_shuffles_pairing=1000,
               f"(p={row.get('p_hit_vs_miss', np.nan):.4f})")
 
     summary = pd.DataFrame(rows)
-    # q-values over the LAYER comparisons only (whole-area rows are the
-    # notebook-6 reference, not part of the layer family of tests)
+    # q-values in two separate families:
+    #   - whole-area tests (ALM all ↔ wM2 all, 2 directions)
+    #   - layer-pair tests (8 combinations)
     for col in ("Hit_p_vs_chance", "Miss_p_vs_chance", "p_hit_vs_miss"):
         if col in summary:
             q = np.full(len(summary), np.nan)
-            layer_rows = ~summary["whole_area"].to_numpy()
-            q[layer_rows] = benjamini_hochberg(summary.loc[layer_rows, col])
+            for is_whole in (True, False):
+                rows_in_family = (summary["whole_area"] == is_whole).to_numpy()
+                if rows_in_family.any():
+                    q[rows_in_family] = benjamini_hochberg(
+                        summary.loc[rows_in_family, col])
             summary[col.replace("p_", "q_") if col.startswith("p_")
                     else col.replace("_p_", "_q_")] = q
+        # Copy the q-values into `details` so the plots can use them
+    for _, row in summary.iterrows():
+        d = details[row["comparison"]]
+        for condition in ("Hit", "Miss"):
+            if d.get(condition) is not None:
+                d[condition]["q_value"] = row.get(f"{condition}_q_vs_chance", np.nan)
+        if "hit_minus_miss" in d:
+            d["hit_minus_miss"]["q_value"] = row.get("q_hit_vs_miss", np.nan)
+    
     per_trial = (pd.concat(trial_tables, ignore_index=True)
                  if trial_tables else pd.DataFrame())
     return summary, details, per_trial
@@ -295,6 +308,11 @@ def run_layer_statistics(data, comparisons, n_shuffles_pairing=1000,
 # ======================================================================
 # 4. Plots
 # ======================================================================
+def _sig(res):
+    """q-value if available (layer rows), otherwise p (whole-area rows)."""
+    q = res.get("q_value", np.nan)
+    return q if np.isfinite(q) else res["p_value"]
+
 
 def plot_step1_grid(details, bins=35):
     """Rows = comparisons; columns = Hit, Miss. Grey null, red observed."""
@@ -313,7 +331,7 @@ def plot_step1_grid(details, bins=35):
             ax.hist(res["null"], bins=edges, color="lightgray", edgecolor="white")
             ax.axvline(res["observed"], color="crimson", linewidth=2)
             ax.set_title(f"{name} | {condition} ({res['n_trials']} trials)\n"
-                         f"observed = {res['observed']:.4f} | p = {res['p_value']:.4f}",
+                         f"observed = {res['observed']:.4f} | p = {res['p_value']:.4f} | q = {res.get('q_value', np.nan):.4f}",
                          fontsize=9)
             ax.tick_params(labelsize=8)
             ax.spines[["top", "right"]].set_visible(False)
@@ -341,13 +359,13 @@ def plot_step1_overview(details):
             ax.plot([lo, hi], [yi, yi], color="lightgray", linewidth=6,
                     solid_capstyle="butt")
             ax.plot(res["observed"], yi, "o",
-                    color="crimson" if res["p_value"] < 0.05 else "black")
+                    color="crimson" if _sig(res) < 0.05 else "black")
         ax.set_title(f"{condition}: observed vs. shuffled-pairing null (95 %)")
         ax.set_xlabel("Median per-trial coupling")
         ax.spines[["top", "right"]].set_visible(False)
     axes[0].set_yticks(y)
     axes[0].set_yticklabels(names, fontsize=9)
-    fig.text(0.01, 0.005, "red dot = p < 0.05 (uncorrected); check q-values in the table",
+    fig.text(0.01, 0.005, "red dot = q < 0.05 (BH-corrected)",
              fontsize=8, color="gray")
     fig.tight_layout()
     return fig
@@ -364,14 +382,14 @@ def plot_step2_overview(details):
         ax.plot([lo, hi], [yi, yi], color="lightgray", linewidth=6,
                 solid_capstyle="butt")
         ax.plot(res["observed_diff"], yi, "o",
-                color="crimson" if res["p_value"] < 0.05 else "black")
+                color="crimson" if _sig(res) < 0.05 else "black")
     ax.axvline(0, color="black", linewidth=0.8, linestyle="--")
     ax.set_yticks(y)
     ax.set_yticklabels(names, fontsize=9)
     ax.set_xlabel("Hit − Miss (median per-trial coupling)")
     ax.set_title("Hit − Miss vs. label-shuffle null (95 %)")
     ax.spines[["top", "right"]].set_visible(False)
-    fig.text(0.01, 0.005, "red dot = p < 0.05 (uncorrected); check q-values in the table",
+    fig.text(0.01, 0.005, "rred dot = q < 0.05 (BH-corrected)",
              fontsize=8, color="gray")
     fig.tight_layout()
     return fig
@@ -388,8 +406,7 @@ def plot_step2_grid(details, n_cols=3, bins=40):
         ax.hist(r["null_diff"], bins=bins, color="lightgray", edgecolor="white")
         ax.axvline(r["observed_diff"], color="crimson", linewidth=2)
         ax.axvline(0, color="black", linewidth=0.8, linestyle="--")
-        ax.set_title(f"{name}\nΔ = {r['observed_diff']:+.4f} | p = {r['p_value']:.4f}",
-                     fontsize=9)
+        ax.set_title(f"{name}\nΔ = {r['observed_diff']:+.4f} | p = {r['p_value']:.4f} | q = {r.get('q_value', np.nan):.4f}")
         ax.tick_params(labelsize=8)
         ax.spines[["top", "right"]].set_visible(False)
     for ax in list(axes.flat)[len(names):]:
