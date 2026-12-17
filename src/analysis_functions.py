@@ -8,13 +8,503 @@ The rows of neuron_metadata_A must be in exactly the same order as
 the neuron axis of tensor_A.
 """
 
-# TODO insert subpopulation names in the plot and numbers of neurons
-# and trials analyzed, also plot a median of the whole stpr profile
-# across neurons in analyze_trial_coupling
 
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 from scipy.signal import butter, sosfiltfilt
+from sklearn.model_selection import KFold
+
+
+
+def stratified_hit_miss_folds(
+    hit_trials,
+    miss_trials,
+    n_splits=5,
+    seed=493,
+    condition_col="condition",
+):
+    """
+    Create cross-validation folds with exactly equal numbers
+    of Hit and Miss trials in each selection set.
+
+    The testing set contains all remaining trials and can be imbalanced.
+    """
+
+    groups = {
+        "Hit": hit_trials,
+        "Miss": miss_trials,
+    }
+
+    # Validate input DataFrames and condition labels
+    for condition, trials in groups.items():
+
+        if not isinstance(trials, pd.DataFrame):
+            raise TypeError(f"{condition} trials must be a DataFrame.")
+
+        if condition_col not in trials.columns:
+            raise ValueError(f"Missing '{condition_col}'.")
+
+        if not (trials[condition_col] == condition).all():
+            raise ValueError(f"Expected only {condition} trials.")
+
+        if len(trials) < n_splits:
+            raise ValueError(
+                f"At least {n_splits} {condition} trials are required."
+            )
+
+    rng = np.random.default_rng(seed)
+
+    # The smaller condition determines the number of trials
+    # available for balanced selection eg. 34 miss trials
+    n_per_condition = min(len(hit_trials), len(miss_trials))
+
+    # Shuffle trial indices independently for each condition
+    shuffled_indices = {
+        condition: rng.permutation(len(trials))
+        for condition, trials in groups.items()
+    }
+
+    # Keep only the same number of trials from each condition
+    # This ensures equal total numbers of Hit and Miss
+    # across the selection folds (keep 34 random trials for selection set
+    # from hit and miss)
+    selected_indices = {
+        condition: shuffled_indices[condition][:n_per_condition]
+        for condition in groups
+    }
+
+    # Split the selected indices into approximately equal folds
+    # (split selected 34 trials into 5 for 5 selection sets)
+    condition_folds = {
+        condition: np.array_split(indices, n_splits)
+        for condition, indices in selected_indices.items()
+    }
+
+    # Create selection and testing datasets for each fold
+    folds = []
+
+    for fold_idx in range(n_splits):
+
+        selection_parts = []
+        testing_parts = []
+
+        for condition, trials in groups.items():
+
+            # Current fold: used for neuron selection
+            selection_idx = condition_folds[condition][fold_idx]
+
+            # All remaining trials, including unused majority-condition
+            # trials, are kept in the testing set
+            testing_idx = np.setdiff1d(
+                np.arange(len(trials)),
+                selection_idx
+            )
+
+            selection_parts.append(trials.iloc[selection_idx])
+            testing_parts.append(trials.iloc[testing_idx])
+
+        folds.append({
+            "fold": fold_idx + 1,
+            "selection_trials": pd.concat(
+                selection_parts, ignore_index=True
+            ),
+            "testing_trials": pd.concat(
+                testing_parts, ignore_index=True
+            ),
+        })
+
+    return folds
+
+
+def calculate_fold_trial_coupling(
+    folds,
+    hit_tensor_A,
+    hit_tensor_B,
+    miss_tensor_A,
+    miss_tensor_B,
+    neuron_metadata_A,
+    subpopulation_A="ALM",
+    subpopulation_B="wM2",
+    max_lag_ms=100,
+    bin_size_ms=10,
+    plot_stpr=False,
+    plot_activity=False,
+    trial_id_col="trial_number",
+    condition_col="condition",
+    fold_id_col="fold",
+    selection_trials_key="selection_trials",
+    tensor_trial_idx_col="tensor_trial_idx",
+    tensor_neuron_idx_col="tensor_neuron_idx",
+    neuron_id_col="neuron_id",
+):
+    """Calculate trial-level coupling scores for selected trials in each fold.
+
+    Returns a nested mapping of ``fold -> neuron_id -> trial_id -> score``.
+    Neurons without spikes are recorded with ``NaN``. Trials with no activity
+    in population B are skipped, matching the original notebook workflow.
+    """
+    from collections import defaultdict
+
+    tensors_by_condition = {
+        "Hit": (hit_tensor_A, hit_tensor_B),
+        "Miss": (miss_tensor_A, miss_tensor_B),
+    }
+    coupling_results = defaultdict(lambda: defaultdict(dict))
+
+    for fold in folds:
+        fold_id = fold[fold_id_col]
+        for _, trial in fold[selection_trials_key].iterrows():
+            condition = trial[condition_col]
+            if condition not in tensors_by_condition:
+                raise ValueError(f"Unsupported trial condition: {condition!r}")
+
+            tensor_A, tensor_B = tensors_by_condition[condition]
+            trial_idx = trial[tensor_trial_idx_col]
+            activity_A = tensor_A[trial_idx]
+            activity_B = tensor_B[trial_idx]
+            trial_id = trial[trial_id_col]
+
+            if np.isclose(activity_B.mean(axis=1).sum(), 0):
+                continue
+
+            for _, neuron in neuron_metadata_A.iterrows():
+                neuron_idx = neuron[tensor_neuron_idx_col]
+                neuron_id = neuron[neuron_id_col]
+                target_activity = activity_A[neuron_idx]
+
+                if np.sum(target_activity) == 0:
+                    coupling_results[fold_id][neuron_id][trial_id] = np.nan
+                    continue
+
+                lags_ms, stpr = compute_stpr(
+                    target_activity,
+                    activity_B,
+                    max_lag_ms=max_lag_ms,
+                    bin_size_ms=bin_size_ms,
+                    plot_stpr=plot_stpr,
+                    plot_activity=plot_activity,
+                    trial_id=trial_id,
+                    neuron_id=neuron_id,
+                    subpopulation_A=subpopulation_A,
+                    subpopulation_B=subpopulation_B,
+                    condition=condition,
+                )
+                coupling_results[fold_id][neuron_id][trial_id] = (
+                    extract_coupling_strength(lags_ms, stpr)
+                )
+
+    return coupling_results
+
+
+def calculate_bidirectional_fold_coupling(
+    folds,
+    data,
+    directions=(("ALM", "wM2"), ("wM2", "ALM")),
+    **coupling_kwargs,
+):
+    """Calculate fold-level trial coupling for each requested direction.
+
+    Returns ``{source_to_target: {fold_id: {neuron_id: {trial_id: score}}}}``.
+    Additional keyword arguments are passed to
+    :func:`calculate_fold_trial_coupling`.
+    """
+    results = {}
+    for source, target in directions:
+        direction = f"{source}_to_{target}"
+        results[direction] = calculate_fold_trial_coupling(
+            folds=folds,
+            hit_tensor_A=data["tensors"]["Hit"][source],
+            hit_tensor_B=data["tensors"]["Hit"][target],
+            miss_tensor_A=data["tensors"]["Miss"][source],
+            miss_tensor_B=data["tensors"]["Miss"][target],
+            neuron_metadata_A=data["neuron_metadata"][source],
+            subpopulation_A=source,
+            subpopulation_B=target,
+            **coupling_kwargs,
+        )
+    return results
+
+
+def summarize_fold_coupling(
+    coupling_results,
+    folds,
+    neuron_subsets=None,
+    min_valid_fraction=0.5,
+    min_median_coupling=0,
+    min_positive_fraction=0.5,
+    trial_id_col="trial_number",
+    fold_id_col="fold",
+    selection_trials_key="selection_trials",
+):
+    """Build selection-trial coupling tables, metrics, and reliable neuron IDs.
+
+    ``coupling_results`` is the output of
+    :func:`calculate_bidirectional_fold_coupling`. When ``neuron_subsets`` is
+    supplied, only IDs in ``neuron_subsets[direction][fold_id]["included"]``
+    are considered. Returns three direction-keyed dictionaries:
+    coupling tables, metric tables, and reliable neuron ID lists.
+    """
+    tables_by_direction = {}
+    metrics_by_direction = {}
+    reliable_by_direction = {}
+
+    for direction, fold_results in coupling_results.items():
+        tables_by_direction[direction] = {}
+        metrics_by_direction[direction] = {}
+        reliable_by_direction[direction] = {}
+
+        for fold in folds:
+            fold_id = fold[fold_id_col]
+            trial_ids = fold[selection_trials_key][trial_id_col].tolist()
+            neuron_scores = fold_results[fold_id]
+            table = pd.DataFrame(
+                {
+                    neuron_id: [scores.get(trial_id, np.nan) for trial_id in trial_ids]
+                    for neuron_id, scores in neuron_scores.items()
+                },
+                index=trial_ids,
+            ).T
+            tables_by_direction[direction][fold_id] = table
+
+            n_valid = table.notna().sum(axis=1)
+            metrics = pd.DataFrame(index=table.index)
+            metrics["n_valid_trials"] = n_valid
+            metrics["median_coupling"] = table.median(axis=1)
+            metrics["positive_fraction"] = (
+                table.gt(0).sum(axis=1) / n_valid.replace(0, np.nan)
+            )
+            metrics["valid_fraction"] = n_valid / table.shape[1]
+
+            if neuron_subsets is not None:
+                included = neuron_subsets[direction][fold_id]["included"]
+                metrics = metrics.loc[metrics.index.intersection(included)]
+
+            metrics_by_direction[direction][fold_id] = metrics
+            selected = metrics[
+                (metrics["valid_fraction"] > min_valid_fraction)
+                & (metrics["median_coupling"] > min_median_coupling)
+                & (metrics["positive_fraction"] >= min_positive_fraction)
+            ]
+            reliable_by_direction[direction][fold_id] = selected.index.tolist()
+
+    return tables_by_direction, metrics_by_direction, reliable_by_direction
+
+
+def extract_reliable_testing_tensors(
+    folds,
+    data,
+    reliable_neurons,
+    directions=(("ALM", "wM2"), ("wM2", "ALM")),
+    trial_id_col="trial_number",
+    condition_col="condition",
+    fold_id_col="fold",
+    testing_trials_key="testing_trials",
+    tensor_trial_idx_col="tensor_trial_idx",
+    neuron_id_col="neuron_id",
+    tensor_neuron_idx_col="tensor_neuron_idx",
+):
+    """Extract testing tensors for reliable source neurons by fold/condition.
+
+    The source tensor is restricted to reliable neurons; the target tensor
+    retains its full population as the reference activity. Each condition
+    entry also includes its testing trial metadata and selected neuron metadata.
+    """
+    output = {}
+    for source, target in directions:
+        direction = f"{source}_to_{target}"
+        output[direction] = {}
+        source_metadata = data["neuron_metadata"][source]
+
+        for fold in folds:
+            fold_id = fold[fold_id_col]
+            reliable_ids = reliable_neurons[direction][fold_id]
+            selected_metadata = (
+                source_metadata[source_metadata[neuron_id_col].isin(reliable_ids)]
+                .set_index(neuron_id_col)
+                .loc[reliable_ids]
+            )
+            neuron_indices = selected_metadata[tensor_neuron_idx_col].to_numpy()
+            output[direction][fold_id] = {}
+
+            for condition in ("Hit", "Miss"):
+                condition_trials = fold[testing_trials_key]
+                condition_trials = condition_trials[
+                    condition_trials[condition_col] == condition
+                ]
+                trial_indices = condition_trials[tensor_trial_idx_col].to_numpy()
+                source_tensor = data["tensors"][condition][source]
+                target_tensor = data["tensors"][condition][target]
+                output[direction][fold_id][condition] = {
+                    source: source_tensor[trial_indices][:, neuron_indices, :],
+                    target: target_tensor[trial_indices],
+                    "trial_metadata": condition_trials.reset_index(drop=True),
+                    "neuron_metadata": selected_metadata.reset_index(),
+                }
+
+    return output
+
+
+def run_reliable_fold_statistics(
+    reliable_testing_tensors,
+    directions=(("ALM", "wM2"), ("wM2", "ALM")),
+    n_shuffles_pairing=1000,
+    n_shuffles_labels=10000,
+    min_spikes_per_trial=1,
+    min_valid_neurons_per_trial=1,
+    seed=493,
+):
+    """Run notebook 8's shuffle tests on held-out folds and selected neurons.
+
+    For each direction and fold, this tests coupling above chance separately
+    in Hit and Miss using a derangement of the target-population trial pairing,
+    then tests the Hit-minus-Miss difference by shuffling condition labels.
+    The reference tensors must already contain only neurons selected from the
+    corresponding fold's selection set (as returned by
+    :func:`extract_reliable_testing_tensors`). Benjamini-Hochberg q-values are
+    calculated across all direction/fold results for each test family.
+
+    Returns ``(summary, details, per_trial)``: a summary DataFrame, detailed
+    null distributions keyed by direction and fold, and held-out trial scores.
+    """
+    from layer_statistics import pair_score_matrix, coupling_vs_chance
+    from layer_statistics import benjamini_hochberg
+    from hit_miss_functions import hit_miss_label_shuffle_test
+
+    rows = []
+    details = {}
+    trial_rows = []
+
+    for source, target in directions:
+        direction = f"{source}_to_{target}"
+        for fold_id, condition_data in reliable_testing_tensors[direction].items():
+            key = (direction, fold_id)
+            row = {
+                "direction": direction,
+                "fold": fold_id,
+                "n_selected_neurons": len(
+                    condition_data["Hit"]["neuron_metadata"]
+                ),
+                "n_population_neurons": condition_data["Hit"][target].shape[1],
+            }
+            details[key] = {}
+
+            for condition in ("Hit", "Miss"):
+                condition_entry = condition_data[condition]
+                A = condition_entry[source]
+                B = condition_entry[target]
+                S, eligible_idx, n_valid = pair_score_matrix(
+                    A,
+                    B,
+                    min_spikes_per_trial=min_spikes_per_trial,
+                    min_valid_neurons_per_trial=min_valid_neurons_per_trial,
+                )
+                condition_seed = seed + int(fold_id) * 100 + (0 if condition == "Hit" else 1)
+                try:
+                    result = coupling_vs_chance(
+                        S, n_shuffles=n_shuffles_pairing, seed=condition_seed
+                    )
+                except ValueError as error:
+                    print(f"{direction}, fold {fold_id}, {condition}: {error}")
+                    result = None
+                details[key][condition] = result
+
+                row[f"n_{condition.lower()}_eligible"] = len(eligible_idx)
+                row[f"n_{condition.lower()}_excluded"] = len(A) - len(eligible_idx)
+                if result is not None:
+                    row[f"{condition}_observed"] = result["observed"]
+                    row[f"{condition}_null_mean"] = float(result["null"].mean())
+                    row[f"{condition}_p_vs_chance"] = result["p_value"]
+                    metadata = condition_entry["trial_metadata"]
+                    trial_ids = metadata["trial_number"].to_numpy()[eligible_idx]
+                    trial_rows.append(pd.DataFrame({
+                        "direction": direction,
+                        "fold": fold_id,
+                        "condition": condition,
+                        "trial_number": trial_ids,
+                        "median_coupling": result["per_trial"],
+                        "n_valid_neurons": n_valid,
+                    }))
+
+            hit_result = details[key].get("Hit")
+            miss_result = details[key].get("Miss")
+            if hit_result is not None and miss_result is not None:
+                try:
+                    hm = hit_miss_label_shuffle_test(
+                        hit_result["per_trial"],
+                        miss_result["per_trial"],
+                        n_shuffles=n_shuffles_labels,
+                        statistic="median",
+                        alternative="two-sided",
+                        seed=seed + int(fold_id) * 100 + 2,
+                    )
+                    details[key]["hit_minus_miss"] = hm
+                    row["hit_minus_miss"] = hm["observed_diff"]
+                    row["p_hit_vs_miss"] = hm["p_value"]
+                except ValueError as error:
+                    print(f"{direction}, fold {fold_id}, Hit vs Miss: {error}")
+
+            rows.append(row)
+
+    summary = pd.DataFrame(rows)
+    if not summary.empty:
+        for p_col, q_col in (
+            ("Hit_p_vs_chance", "Hit_q_vs_chance"),
+            ("Miss_p_vs_chance", "Miss_q_vs_chance"),
+            ("p_hit_vs_miss", "q_hit_vs_miss"),
+        ):
+            if p_col in summary:
+                summary[q_col] = benjamini_hochberg(summary[p_col].to_numpy())
+
+        for _, row in summary.iterrows():
+            result_set = details[(row["direction"], row["fold"])]
+            for condition in ("Hit", "Miss"):
+                if result_set.get(condition) is not None:
+                    result_set[condition]["q_value"] = row.get(
+                        f"{condition}_q_vs_chance", np.nan
+                    )
+            if result_set.get("hit_minus_miss") is not None:
+                result_set["hit_minus_miss"]["q_value"] = row.get(
+                    "q_hit_vs_miss", np.nan
+                )
+
+    per_trial = pd.concat(trial_rows, ignore_index=True) if trial_rows else pd.DataFrame()
+    return summary, details, per_trial
+
+
+def plot_reliable_fold_statistics(details, step1_bins=35, step2_cols=3,
+                                  step2_bins=40):
+    """Create notebook 8-style overview and null plots for held-out folds.
+
+    ``details`` is the second return value from
+    :func:`run_reliable_fold_statistics`. Returns a dictionary containing
+    ``step1_overview``, ``step1_nulls``, ``step2_overview``, and ``step2_nulls``
+    matplotlib figures. Call ``plt.show()`` to display them.
+    """
+    from layer_statistics import (
+        plot_step1_overview,
+        plot_step1_grid,
+        plot_step2_overview,
+        plot_step2_grid,
+    )
+
+    plot_details = {
+        f"{direction}, fold {fold_id}": result
+        for (direction, fold_id), result in details.items()
+    }
+    has_hit_miss = any(
+        "hit_minus_miss" in result for result in plot_details.values()
+    )
+    return {
+        "step1_overview": plot_step1_overview(plot_details),
+        "step1_nulls": plot_step1_grid(plot_details, bins=step1_bins),
+        "step2_overview": plot_step2_overview(plot_details) if has_hit_miss else None,
+        "step2_nulls": (
+            plot_step2_grid(plot_details, n_cols=step2_cols, bins=step2_bins)
+            if has_hit_miss else None
+        ),
+    }
+
 
 
 # ============================================================

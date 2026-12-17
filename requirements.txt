@@ -5,3 +5,4 @@ jupyter
 matplotlib
 scipy
 IPython
+scikit-learn
