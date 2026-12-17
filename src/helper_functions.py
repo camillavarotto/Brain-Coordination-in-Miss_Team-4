@@ -204,7 +204,11 @@ def filter_area(neuron):
 # ---------------------------------------------------------------------------
 
 def validate_spikes(spike_times, spike_clusters, neurons):
-    """Validate and chronologically sort spike events and their neuron IDs."""
+    """Validate and chronologically sort spike events and their neuron IDs.
+
+    Times must be in seconds on the same clock as trial onsets. IDs must
+    index rows of the supplied neuron table. Return both arrays in the same
+    sorted order, preserving the association between each spike and neuron."""
     spike_times = np.asarray(spike_times, dtype=float)
     spike_clusters = np.asarray(spike_clusters, dtype=int)
     if spike_times.ndim != 1 or spike_clusters.ndim != 1:
@@ -224,7 +228,11 @@ def validate_spikes(spike_times, spike_clusters, neurons):
 
 
 def prepare_trial_metadata(trials):
-    """Add basic QC flags; does not infer Hit/Miss or quiet-trial labels."""
+    """Add basic QC flags; does not infer Hit/Miss or quiet-trial labels.
+
+    Return a copy with valid_onset, no_early_lick and valid_basic columns.
+    This only annotates trials; callers must explicitly select valid_basic
+    and the desired trial type. Early-lick exclusion is not a quiet filter."""
     out = trials.copy()
     required = ["trial_number", "trial_type", "early_lick", "trial_onset"]
     missing = [column for column in required if column not in out.columns]
@@ -259,13 +267,18 @@ def print_spike_data_summary(spike_times, spike_clusters, neurons, trials):
 
 def filter_neurons_and_spikes(spike_times, spike_clusters, neuron_df,
                               target_areas=("ALM", "wM2")):
-    """Filter to selected areas and remap spike IDs to filtered neuron rows."""
+    """Filter to selected areas and remap spike IDs to filtered neuron rows.
+
+    Input IDs index neuron_df rows. Output IDs index the returned, reset
+    neuron table. Keep the three returned objects together: the function
+    rewrites neuron_index as a local index, not an original NWB unit ID."""
     keep_neurons = neuron_df["area"].isin(target_areas).to_numpy()
     if not keep_neurons.any():
         available = neuron_df["area"].value_counts(dropna=False).to_dict()
         raise ValueError(
             f"No neurons found for target areas {target_areas}. Available areas: {available}"
         )
+    # Area selection changes row positions, so spike IDs need the same remapping.
     old_to_new = np.full(len(neuron_df), -1, dtype=int)
     old_to_new[np.flatnonzero(keep_neurons)] = np.arange(keep_neurons.sum())
     spike_clusters = np.asarray(spike_clusters, dtype=int)
@@ -281,7 +294,15 @@ def bin_spikes_in_window(spike_times, spike_clusters, neuron_count, trial_onsets
                          window_start_s, window_end_s, dt=0.001):
     """Return trial x neuron x time spike counts for offsets from trial onset.
 
-    Confirm delay-period timing before using this to extract the final 800 ms.
+    Input spike_times must be chronologically sorted, and spike_clusters must
+    index the supplied neuron population. All times and dt are in seconds.
+    Each window is [onset + start, onset + end): include its left boundary,
+    exclude its right boundary. Counts accumulate when spikes share a bin.
+    Trial order follows trial_onsets; nonfinite onsets produce NaN trial rows.
+    A zero is no detected spike in a bin, not a missing observation.
+
+    Window selection is explicit; this function does not select trial types,
+    remove early licks or enforce quiet behaviour.
     """
     if dt <= 0:
         raise ValueError("dt must be positive.")
@@ -307,6 +328,7 @@ def bin_spikes_in_window(spike_times, spike_clusters, neuron_count, trial_onsets
         clusters = spike_clusters[lo:hi]
         bins = np.floor(relative_times / dt).astype(int)
         valid = (bins >= 0) & (bins < n_time)
+        # add.at accumulates repeated neuron/bin indices rather than overwriting.
         np.add.at(result[trial_idx], (clusters[valid], bins[valid]), 1)
     return result
 

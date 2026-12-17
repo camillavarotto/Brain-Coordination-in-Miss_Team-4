@@ -15,8 +15,8 @@ def preprocess_data(
     """
     Load and preprocess neural and behavioural data from an NWB file.
 
-    The function selects valid Go-tone + Whisker trials (type 1), separates
-    Hit and Miss trials, extracts neuronal spike activity during
+    Selects Go-tone + Whisker trials (type 1) without early licks, 
+    separates lick/no-lick trials, and extracts neuronal spike activity during
     the selected analysis window, and converts it into spike-count
     tensors.
 
@@ -26,62 +26,39 @@ def preprocess_data(
     correspondence between tensor indices and original trial numbers.
 
     Args: 
-        data_folder_path : str
-            Path to the directory containing the NWB file.
-
-        filename : str
-            Name of the NWB file without the '.nwb' extension.
-
-        window_start : float, default=0.2
-            Start of the analysis window in seconds relative to trial onset.
+        data_folder_path : Path to the directory containing the NWB file.
+        filename : Name of the NWB file without the '.nwb' extension.
+        window_start : float, default=0.2, Start of the analysis window in seconds relative to trial onset.
             The default value corresponds to 200 ms after tone onset.
-
-        window_end : float, default=1.0
-            End of the analysis window in seconds relative to trial onset.
+        window_end : float, default=1.0, End of the analysis window in seconds relative to trial onset.
             The default value corresponds to the end of the 1-second
             delay period.
-
-        areas : str or tuple/list of str, default=("ALM", "wM2")
-            Brain areas to include in the analysis.
+        areas : default=("ALM", "wM2"), Brain areas to include in the analysis.
             Each area will have its own spike-count tensor and neuron
             metadata table.
-
-        trial_type : int, default=1
-            Trial type to include in the analysis.
+        trial_type : default=1, Trial type to include in the analysis.
             1 corresponds to Go-tone + Whisker trials.
-
-        layer_col : str, default="layer"
-            Name of the column in cluster_df containing the cortical
+        layer_col : default="depth", Name of the column in cluster_df containing the cortical
             layer information for each neuron.
-
-        bin_size_ms : float, default=1
-            Width of the time bins used to count spikes, in milliseconds.
+        bin_size_ms : default=1, Width of the time bins used to count spikes, in milliseconds.
             For example, 1 ms produces one spike-count value per
             millisecond.
-
     Returns:
         dict
             Dictionary containing the preprocessed data:
 
-            'tensors' : dict
-                Spike-count tensors organised by behavioural condition
+            'tensors' : Spike-count tensors organised by behavioural condition
                 and brain area.
-
                 Access using:
                     tensors[condition][area]
-
                 Each tensor has dimensions:
                     (n_trials, n_neurons, n_time_bins)
-
                 Each element represents the number of spikes recorded
                 from one neuron during one time bin of one trial.
 
-            'trial_metadata' : dict
-                DataFrames containing information about the trials
-                included in each condition (Hit or Miss).
-
-                Each row corresponds to the trial at the same index
-                along the first dimension of the corresponding tensor.
+            'trial_metadata' : DataFrames containing information about the trials
+                included in each condition (Hit or Miss). Each row corresponds to 
+                the trial at the same index along the first dimension of the corresponding tensor.
 
                 Columns include:
                     - tensor_trial_idx: Index of the trial in the tensor.
@@ -89,11 +66,8 @@ def preprocess_data(
                     - trial_onset: Absolute trial onset time in seconds.
                     - condition: Behavioural condition (Hit or Miss).
 
-            'neuron_metadata' : dict
-                DataFrames containing information about the neurons
-                included in each brain area.
-
-                Each row corresponds to the neuron at the same index
+            'neuron_metadata' : DataFrames containing information about the neurons
+                included in each brain area. Each row corresponds to the neuron at the same index
                 along the second dimension of the corresponding tensor.
 
                 Columns include:
@@ -104,37 +78,27 @@ def preprocess_data(
                     by layer_col).
                     - Other metadata columns from cluster_df are preserved.
 
-            'duration_ms' : float
-                Duration of the analysis window in milliseconds.
-
-            'bin_size_ms' : float
-                Width of each time bin in milliseconds.
+            'duration_ms' : Duration of the analysis window in milliseconds.
+            'bin_size_ms' : Width of each time bin in milliseconds.
 
     Notes
     -----
-    - Only the selected trial type is included.
-    - Trials with early licking are excluded.
-    - Hit and Miss trials are classified using the lick variable.
-    - Spike times are converted from absolute timestamps to
-      milliseconds relative to the start of the analysis window.
+    - No quiet-trial or movement-threshold filter is applied.
     - The analysis window is defined relative to trial onset.
     - Neurons are identified using their original local IDs from
       cluster_df.
-    - Spike counts are stored as unsigned 16-bit integers.
-    - Zero values indicate that no spikes were recorded in the
-      corresponding time bin.
+ 
 
     Important
     ---------
     The ordering of neurons and trials in the tensors is preserved
     in the corresponding metadata tables.
-
     Therefore, tensor[trial_idx, neuron_idx, :] can be linked to
     its original trial and neuron using:
-
         trial_metadata[condition].iloc[trial_idx]
         neuron_metadata[area].iloc[neuron_idx]
     """
+
     # --------------------------------------------------
     # 1. LOAD DATA
     # --------------------------------------------------
@@ -207,6 +171,8 @@ def preprocess_data(
         trials["trial_onset"] + window_end
     )
 
+    # Historical keys: lick/no-lick, not Go/Nogo context.
+    # Nogo callers must interpret outcomes using their original context.
     # Classify behavioural conditions
 
     trials["condition"] = np.where(
@@ -255,7 +221,6 @@ def preprocess_data(
         )
 
         # Metadata follows the exact tensor neuron ordering
-
         metadata = cluster_df.iloc[neuron_ids].copy()
 
         metadata.insert(
@@ -333,6 +298,7 @@ def preprocess_data(
                     side="left"
                 )
 
+                # Half-open interval: include the start and exclude the end.
                 end_idx = np.searchsorted(
                     spike_times,
                     trial.window_end,
@@ -369,6 +335,7 @@ def preprocess_data(
 
                 # Add spike counts to the tensor
 
+                # Accumulate every spike, including repeated neuron/bin indices.
                 np.add.at(
                     tensor[trial_idx],
                     (neuron_rows[valid], time_bins[valid]),
@@ -462,19 +429,14 @@ def extract_layer_population(
 
     Parameters
     ----------
-    tensor : np.ndarray
-        Spike-count tensor with dimensions:
-            (n_trials, n_neurons, n_time_bins)
+    tensor : Spike-count tensor with dimensions: (n_trials, n_neurons, n_time_bins)
 
-    neuron_metadata : pandas.DataFrame
-        Metadata table containing one row per neuron, ordered
+    neuron_metadata : Metadata table containing one row per neuron, ordered
         according to the neuron dimension of the tensor.
 
-    layer : str
-        Cortical layer to extract (e.g. "L2/3" or "L5/6").
+    layer : Cortical layer to extract (e.g. "L2/3" or "L5/6").
 
-    layer_col : str, default="depth"
-        Name of the column containing the cortical layer information
+    layer_col : default="depth", Name of the column containing the cortical layer information
         in neuron_metadata.
 
     Returns
@@ -482,28 +444,15 @@ def extract_layer_population(
     dict
         Dictionary containing:
 
-        'tensor' : np.ndarray
-            Spike-count tensor containing only neurons belonging
+        'tensor' : Spike-count tensor containing only neurons belonging
             to the selected layer.
 
-            Dimensions:
-                (n_trials, n_selected_neurons, n_time_bins)
+            Dimensions: (n_trials, n_selected_neurons, n_time_bins)
 
-        'neuron_metadata' : pandas.DataFrame
-            Metadata table containing only the selected neurons,
+        'neuron_metadata' : Metadata table containing only the selected neurons,
             preserving their original ordering and tensor indices.
 
-        'neuron_indices' : np.ndarray
-            Indices of the selected neurons in the original tensor.
-
-    Raises
-    ------
-    ValueError
-        If the requested layer is not present in the metadata table
-        or if no neurons belong to the selected layer.
-
-    KeyError
-        If the specified layer column does not exist.
+        'neuron_indices' : Indices of the selected neurons in the original tensor.
 
     """
 
