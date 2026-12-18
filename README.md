@@ -90,4 +90,4 @@ Check each notebook's settings cell for the required session filename, bin size,
 - Bimbard, C. et al. (2026). *Invariant activity sequences across the mouse brain*. bioRxiv. [https://doi.org/10.64898/2025.12.20.695676](https://doi.org/10.64898/2025.12.20.695676)
 - Ghaderi, M. et al. (2026). *Contextual gating of whisker-evoked responses by frontal cortex supports flexible decision making*. *Nature Communications*. [https://doi.org/10.1038/s41467-026-73622-y](https://doi.org/10.1038/s41467-026-73622-y)
 
-Bimbard et al. motivate the neuron-to-population coupling measure; Ghaderi et al. describe the context-dependent whisker task and delay-period activity in ALM and wM2. Additional methods references are listed in the project report and [`pipeline.md`](pipeline.md).
+Bimbard et al. motivate the neuron-to-population coupling measure; Ghaderi et al. describe the context-dependent whisker task and delay-period activity in ALM and wM2. Additional methods references are listed in the project report.
