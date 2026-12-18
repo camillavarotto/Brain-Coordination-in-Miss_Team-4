@@ -51,19 +51,19 @@ Coupling above a trial-pairing null and a Hit–Miss difference are distinct que
 
 | Notebook | Purpose |
 | --- | --- |
-| [`1_explore_data_format.ipynb`](notebooks/1_explore_data_format.ipynb) | Inspect NWB session structure, including trials, electrodes, and behavior tables. |
-| [`2_inspect_session.ipynb`](notebooks/2_inspect_session.ipynb) | Inspect one recording and extract delay-period spikes for ALM and wM2. |
-| [`3_trial_analysis.ipynb`](notebooks/3_trial_analysis.ipynb) | Explore trial preprocessing and the data-extraction workflow. |
-| [`4a_exploratory_analysis_1ms.ipynb`](notebooks/4a_exploratory_analysis_1ms.ipynb) | Explore stPR coupling with 1 ms spike-count bins. |
-| [`4b_exploratory_analysis_5ms.ipynb`](notebooks/4b_exploratory_analysis_5ms.ipynb) | Repeat the exploratory coupling analysis with 5 ms bins. |
-| [`4c_exploratory_analysis_10ms.ipynb`](notebooks/4c_exploratory_analysis_10ms.ipynb) | Repeat the exploratory coupling analysis with 10 ms bins. |
-| [`5_coupling_four_screens.ipynb`](notebooks/5_coupling_four_screens.ipynb) | Screen whole-region and ALM–wM2 layer pairs across sessions for within-condition coupling and Hit–Miss differences. |
-| [`6_detailed_selected_pair.ipynb`](notebooks/6_detailed_selected_pair.ipynb) | Export per-trial scores and trial-pair-shuffle results for a selected region pair. |
-| [`7_statistical_analysis.ipynb`](notebooks/7_statistical_analysis.ipynb) | Perform the direct Hit–Miss statistical comparison for a selected session/pair. |
-| [`8_coupling_across_layers_wM2_ALM.ipynb`](notebooks/8_coupling_across_layers_wM2_ALM.ipynb) | Calculate coupling for ALM–wM2 cortical-layer combinations. |
-| [`9a_statistical_analysis_by_layers_PG083.ipynb`](notebooks/9a_statistical_analysis_by_layers_PG083.ipynb) | Test layer-pair coupling and Hit–Miss differences for PG083. |
-| [`9b_statistical_analysis_by_layers_PG032.ipynb`](notebooks/9b_statistical_analysis_by_layers_PG032.ipynb) | Repeat the layer-pair statistical analysis for PG032. |
-| [`9c_statistical_analysis_by_layers_PG085.ipynb`](notebooks/9c_statistical_analysis_by_layers_PG085.ipynb) | Repeat the layer-pair statistical analysis for PG085. |
+| [`01_explore_data_format.ipynb`](notebooks/1_explore_data_format.ipynb) | Inspect NWB session structure, including trials, electrodes, and behavior tables. |
+| [`02_inspect_session.ipynb`](notebooks/2_inspect_session.ipynb) | Inspect one recording and extract delay-period spikes for ALM and wM2. |
+| [`03_trial_analysis.ipynb`](notebooks/3_trial_analysis.ipynb) | Explore trial preprocessing and the data-extraction workflow. |
+| [`04a_exploratory_analysis_1ms.ipynb`](notebooks/4a_exploratory_analysis_1ms.ipynb) | Explore stPR coupling with 1 ms spike-count bins. |
+| [`04b_exploratory_analysis_5ms.ipynb`](notebooks/4b_exploratory_analysis_5ms.ipynb) | Repeat the exploratory coupling analysis with 5 ms bins. |
+| [`04c_exploratory_analysis_10ms.ipynb`](notebooks/4c_exploratory_analysis_10ms.ipynb) | Repeat the exploratory coupling analysis with 10 ms bins. |
+| [`05_coupling_four_screens.ipynb`](notebooks/5_coupling_four_screens.ipynb) | Screen whole-region and ALM–wM2 layer pairs across sessions for within-condition coupling and Hit–Miss differences. |
+| [`06_detailed_selected_pair.ipynb`](notebooks/6_detailed_selected_pair.ipynb) | Export per-trial scores and trial-pair-shuffle results for a selected region pair. |
+| [`07_statistical_analysis.ipynb`](notebooks/7_statistical_analysis.ipynb) | Perform the direct Hit–Miss statistical comparison for a selected session/pair. |
+| [`08_coupling_across_layers_wM2_ALM.ipynb`](notebooks/8_coupling_across_layers_wM2_ALM.ipynb) | Calculate coupling for ALM–wM2 cortical-layer combinations. |
+| [`09a_statistical_analysis_by_layers_PG083.ipynb`](notebooks/9a_statistical_analysis_by_layers_PG083.ipynb) | Test layer-pair coupling and Hit–Miss differences for PG083. |
+| [`09b_statistical_analysis_by_layers_PG032.ipynb`](notebooks/9b_statistical_analysis_by_layers_PG032.ipynb) | Repeat the layer-pair statistical analysis for PG032. |
+| [`09c_statistical_analysis_by_layers_PG085.ipynb`](notebooks/9c_statistical_analysis_by_layers_PG085.ipynb) | Repeat the layer-pair statistical analysis for PG085. |
 | [`10_neuron_selection.ipynb`](notebooks/10_neuron_selection.ipynb) | Explore activity and coupling reliability criteria for selecting ALM neurons, using five-fold selection splits. |
 | [`11_statistical_analysis_selected_neurons.ipynb`](notebooks/11_statistical_analysis_selected_neurons.ipynb) | Test selected-neuron coupling on held-out trials for PG083, PG032, and PG085. |
 | [`12_additional_analysis_motor_confound.ipynb`](notebooks/12_additional_analysis_motor_confound.ipynb) | Examine whether measured movement explains part of the coupling or Hit–Miss difference. |
