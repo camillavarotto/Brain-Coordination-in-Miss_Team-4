@@ -24,11 +24,40 @@ def stratified_hit_miss_folds(
     seed=493,
     condition_col="condition",
 ):
-    """
-    Create cross-validation folds with exactly equal numbers
-    of Hit and Miss trials in each selection set.
+    """Create balanced selection sets and held-out trial folds.
 
-    The testing set contains all remaining trials and can be imbalanced.
+    The smaller condition determines how many trials from each condition
+    enter the selection pool. That pool is split into approximately equal
+    folds; each fold's selection set contains equal numbers of Hit and Miss
+    trials. Its testing set contains every trial not in that fold's selection
+    set, including trials assigned to selection in another fold.
+
+    Parameters
+    ----------
+    hit_trials, miss_trials : pandas.DataFrame
+        Trial metadata for the corresponding condition. Each table must have
+        `condition_col` and contain only its named condition.
+    n_splits : int, default=5
+        Number of folds. Each condition must contain at least this many rows.
+    seed : int, default=493
+        Seed for independently shuffling trial positions within each condition.
+    condition_col : str, default="condition"
+        Column used to validate the condition labels.
+
+    Returns
+    -------
+    folds : list of dict
+        One dictionary per fold with `fold` (one-based fold number),
+        `selection_trials`, and `testing_trials`. Trial DataFrames retain
+        their original columns and are concatenated with reset indices.
+
+    Raises
+    ------
+    TypeError
+        If either input is not a DataFrame.
+    ValueError
+        If a condition column is missing, labels do not match, or a condition
+        has fewer than `n_splits` trials.
     """
 
     groups = {
@@ -36,7 +65,6 @@ def stratified_hit_miss_folds(
         "Miss": miss_trials,
     }
 
-    # Validate input DataFrames and condition labels
     for condition, trials in groups.items():
 
         if not isinstance(trials, pd.DataFrame):
@@ -55,33 +83,23 @@ def stratified_hit_miss_folds(
 
     rng = np.random.default_rng(seed)
 
-    # The smaller condition determines the number of trials
-    # available for balanced selection eg. 34 miss trials
     n_per_condition = min(len(hit_trials), len(miss_trials))
 
-    # Shuffle trial indices independently for each condition
     shuffled_indices = {
         condition: rng.permutation(len(trials))
         for condition, trials in groups.items()
     }
 
-    # Keep only the same number of trials from each condition
-    # This ensures equal total numbers of Hit and Miss
-    # across the selection folds (keep 34 random trials for selection set
-    # from hit and miss)
     selected_indices = {
         condition: shuffled_indices[condition][:n_per_condition]
         for condition in groups
     }
 
-    # Split the selected indices into approximately equal folds
-    # (split selected 34 trials into 5 for 5 selection sets)
     condition_folds = {
         condition: np.array_split(indices, n_splits)
         for condition, indices in selected_indices.items()
     }
 
-    # Create selection and testing datasets for each fold
     folds = []
 
     for fold_idx in range(n_splits):
@@ -91,11 +109,8 @@ def stratified_hit_miss_folds(
 
         for condition, trials in groups.items():
 
-            # Current fold: used for neuron selection
             selection_idx = condition_folds[condition][fold_idx]
 
-            # All remaining trials, including unused majority-condition
-            # trials, are kept in the testing set
             testing_idx = np.setdiff1d(
                 np.arange(len(trials)),
                 selection_idx
@@ -138,11 +153,51 @@ def calculate_fold_trial_coupling(
     tensor_neuron_idx_col="tensor_neuron_idx",
     neuron_id_col="neuron_id",
 ):
-    """Calculate trial-level coupling scores for selected trials in each fold.
+    """Calculate zero-lag coupling for each selected neuron and trial.
 
-    Returns a nested mapping of ``fold -> neuron_id -> trial_id -> score``.
-    Neurons without spikes are recorded with ``NaN``. Trials with no activity
-    in population B are skipped, matching the original notebook workflow.
+    For each selection trial, computes the stPR profile for every neuron in
+    population A against the population B activity, then stores the stPR value
+    at zero lag. The input tensors must use the same trial and neuron ordering
+    as their metadata.
+
+    Parameters
+    ----------
+    folds : list of dict
+        Fold records containing selection-trial metadata. The key names can
+        be configured with `fold_id_col` and `selection_trials_key`.
+    hit_tensor_A, miss_tensor_A : array-like, shape (n_trials, n_neurons_A, n_time_bins)
+        Binned activity for the target/source population in each condition.
+    hit_tensor_B, miss_tensor_B : array-like, shape (n_trials, n_neurons_B, n_time_bins)
+        Binned activity for the reference/target population in each condition.
+    neuron_metadata_A : pandas.DataFrame
+        One row per A neuron, aligned to the tensor neuron axis. Must contain
+        the configured neuron ID and tensor-index columns.
+    subpopulation_A, subpopulation_B : str, default="ALM", "wM2"
+        Population labels passed to `compute_stpr` for plot labels.
+    max_lag_ms : float, default=100
+        Maximum absolute lag passed to `compute_stpr`, in milliseconds.
+    bin_size_ms : float, default=10
+        Time-bin width passed to `compute_stpr`, in milliseconds.
+    plot_stpr, plot_activity : bool, default=False
+        Whether to display the stPR and/or activity plot for each estimate.
+    trial_id_col, condition_col, fold_id_col : str
+        Metadata column names for original trial IDs and condition labels,
+        and the fold dictionary key for the fold ID.
+    selection_trials_key : str, default="selection_trials"
+        Fold dictionary key containing selection-trial metadata.
+    tensor_trial_idx_col : str, default="tensor_trial_idx"
+        Metadata column giving the row index into the condition tensors.
+    tensor_neuron_idx_col : str, default="tensor_neuron_idx"
+        Metadata column giving the neuron index into tensor A.
+    neuron_id_col : str, default="neuron_id"
+        Metadata column containing original neuron IDs.
+
+    Returns
+    -------
+    coupling_results : defaultdict
+        Nested mapping `fold_id -> neuron_id -> trial_id -> score`. Silent
+        neurons are stored with NaN. A trial with zero population B activity
+        is skipped, so it has no entry for any neuron.
     """
     from collections import defaultdict
 
@@ -203,11 +258,31 @@ def calculate_bidirectional_fold_coupling(
     directions=(("ALM", "wM2"), ("wM2", "ALM")),
     **coupling_kwargs,
 ):
-    """Calculate fold-level trial coupling for each requested direction.
+    """Calculate selection-trial coupling in one or more directions.
 
-    Returns ``{source_to_target: {fold_id: {neuron_id: {trial_id: score}}}}``.
-    Additional keyword arguments are passed to
-    :func:`calculate_fold_trial_coupling`.
+    This convenience wrapper reads condition tensors and neuron metadata from
+    the structure returned by `preprocess_data`, then calls
+    `calculate_fold_trial_coupling` for each direction.
+
+    Parameters
+    ----------
+    folds : list of dict
+        Cross-validation folds with selection-trial metadata.
+    data : dict
+        Preprocessed data containing `tensors[condition][area]` and
+        `neuron_metadata[area]` entries for each requested direction.
+    directions : iterable of (str, str), default=(("ALM", "wM2"), ("wM2", "ALM"))
+        Ordered source/target area pairs. The source population is analysed
+        neuron by neuron; target activity is the reference signal.
+    **coupling_kwargs
+        Additional keyword arguments forwarded to
+        `calculate_fold_trial_coupling`.
+
+    Returns
+    -------
+    results : dict
+        Direction-keyed nested mapping:
+        `source_to_target -> fold_id -> neuron_id -> trial_id -> score`.
     """
     results = {}
     for source, target in directions:
@@ -237,13 +312,44 @@ def summarize_fold_coupling(
     fold_id_col="fold",
     selection_trials_key="selection_trials",
 ):
-    """Build selection-trial coupling tables, metrics, and reliable neuron IDs.
+    """Summarize selection-trial coupling and select reliable neurons.
 
-    ``coupling_results`` is the output of
-    :func:`calculate_bidirectional_fold_coupling`. When ``neuron_subsets`` is
-    supplied, only IDs in ``neuron_subsets[direction][fold_id]["included"]``
-    are considered. Returns three direction-keyed dictionaries:
-    coupling tables, metric tables, and reliable neuron ID lists.
+    Reliability uses three criteria: valid estimates on a fraction of trials
+    strictly greater than `min_valid_fraction`, median coupling strictly
+    greater than `min_median_coupling`, and positive estimates on at least
+    `min_positive_fraction` of valid trials.
+
+    Parameters
+    ----------
+    coupling_results : dict
+        Output of `calculate_bidirectional_fold_coupling`, keyed by direction,
+        fold, neuron, and trial.
+    folds : list of dict
+        Fold records used to preserve the selection-trial column order.
+    neuron_subsets : dict or None, default=None
+        Optional direction/fold mapping of eligible IDs under the
+        `included` key. If supplied, all other neurons are excluded before
+        reliability criteria are applied.
+    min_valid_fraction : float, default=0.5
+        Minimum valid-trial fraction. The comparison is strict (`>`).
+    min_median_coupling : float, default=0
+        Minimum median coupling. The comparison is strict (`>`).
+    min_positive_fraction : float, default=0.5
+        Minimum fraction of valid trial estimates that must be positive;
+        this comparison is inclusive (`>=`).
+    trial_id_col, fold_id_col, selection_trials_key : str
+        Column/key names used to read trial IDs and fold information.
+
+    Returns
+    -------
+    tables_by_direction : dict
+        Per-direction, per-fold DataFrames with neurons as rows and selection
+        trials as columns. Missing estimates are NaN.
+    metrics_by_direction : dict
+        Per-neuron tables containing valid-trial count, median coupling,
+        positive-estimate fraction, and valid-trial fraction.
+    reliable_by_direction : dict
+        Per-direction, per-fold lists of neuron IDs passing all criteria.
     """
     tables_by_direction = {}
     metrics_by_direction = {}
@@ -304,11 +410,41 @@ def extract_reliable_testing_tensors(
     neuron_id_col="neuron_id",
     tensor_neuron_idx_col="tensor_neuron_idx",
 ):
-    """Extract testing tensors for reliable source neurons by fold/condition.
+    """Extract held-out tensors for neurons selected within each fold.
 
-    The source tensor is restricted to reliable neurons; the target tensor
-    retains its full population as the reference activity. Each condition
-    entry also includes its testing trial metadata and selected neuron metadata.
+    Only the source population's neuron axis is restricted to reliable IDs;
+    the target population remains intact as the reference signal. Testing
+    trials are separated into Hit and Miss for every fold.
+
+    Parameters
+    ----------
+    folds : list of dict
+        Fold records containing testing-trial metadata.
+    data : dict
+        Output structure from `preprocess_data`, with condition/area tensors
+        and area-specific neuron metadata.
+    reliable_neurons : dict
+        Direction- and fold-keyed lists of source neuron IDs, usually from
+        `summarize_fold_coupling`.
+    directions : iterable of (str, str), default=(("ALM", "wM2"), ("wM2", "ALM"))
+        Source/target population pairs to extract.
+    trial_id_col, condition_col, fold_id_col : str
+        Metadata column and fold key names. `trial_id_col` is accepted for
+        interface consistency; trial metadata is returned unchanged.
+    testing_trials_key : str, default="testing_trials"
+        Fold dictionary key containing held-out trial metadata.
+    tensor_trial_idx_col : str, default="tensor_trial_idx"
+        Column containing row indices into each condition tensor.
+    neuron_id_col, tensor_neuron_idx_col : str
+        Source neuron metadata columns for original IDs and tensor indices.
+
+    Returns
+    -------
+    output : dict
+        Nested mapping `direction -> fold_id -> condition`. Each condition
+        entry contains the source tensor restricted to selected neurons, the
+        full target tensor, reset-index trial metadata, and selected source
+        neuron metadata.
     """
     output = {}
     for source, target in directions:
@@ -354,7 +490,7 @@ def run_reliable_fold_statistics(
     min_valid_neurons_per_trial=1,
     seed=493,
 ):
-    """Run notebook 8's shuffle tests on held-out folds and selected neurons.
+    """Run permutation tests on held-out folds and selected neurons.
 
     For each direction and fold, this tests coupling above chance separately
     in Hit and Miss using a derangement of the target-population trial pairing,
@@ -364,8 +500,43 @@ def run_reliable_fold_statistics(
     :func:`extract_reliable_testing_tensors`). Benjamini-Hochberg q-values are
     calculated across all direction/fold results for each test family.
 
-    Returns ``(summary, details, per_trial)``: a summary DataFrame, detailed
-    null distributions keyed by direction and fold, and held-out trial scores.
+    Parameters
+    ----------
+    reliable_testing_tensors : dict
+        Output of `extract_reliable_testing_tensors`. Each direction/fold/
+        condition entry must include aligned source and target tensors plus
+        trial metadata and selected neuron metadata.
+    directions : iterable of (str, str), default=(("ALM", "wM2"), ("wM2", "ALM"))
+        Source/target directions to test.
+    n_shuffles_pairing : int, default=1000
+        Number of target-trial pairing shuffles for each condition's
+        above-chance test.
+    n_shuffles_labels : int, default=10000
+        Number of Hit/Miss label shuffles for the between-condition test.
+    min_spikes_per_trial : int, default=1
+        Minimum source spikes required for a trial to be eligible.
+    min_valid_neurons_per_trial : int, default=1
+        Minimum number of valid source neurons required for a trial score.
+    seed : int, default=493
+        Base random seed. Fold and condition offsets are applied to derive
+        individual test seeds.
+
+    Returns
+    -------
+    summary : pandas.DataFrame
+        One row per direction and fold, with observed statistics, p-values,
+        and Benjamini-Hochberg q-values for each test family.
+    details : dict
+        Detailed observed values and null distributions keyed by
+        `(direction, fold_id)`, including condition tests and Hit-minus-Miss.
+    per_trial : pandas.DataFrame
+        Held-out per-trial median coupling and valid-neuron counts, with
+        direction, fold, condition, and trial identifiers.
+
+    Notes
+    -----
+    If a test cannot be run because its inputs are invalid, the error is
+    printed and that result is left unavailable; other tests continue.
     """
     from layer_statistics import pair_score_matrix, coupling_vs_chance
     from layer_statistics import benjamini_hochberg
@@ -474,12 +645,27 @@ def run_reliable_fold_statistics(
 
 def plot_reliable_fold_statistics(details, step1_bins=35, step2_cols=3,
                                   step2_bins=40):
-    """Create notebook 8-style overview and null plots for held-out folds.
+    """Plot overview and null distributions for held-out fold tests.
 
-    ``details`` is the second return value from
-    :func:`run_reliable_fold_statistics`. Returns a dictionary containing
-    ``step1_overview``, ``step1_nulls``, ``step2_overview``, and ``step2_nulls``
-    matplotlib figures. Call ``plt.show()`` to display them.
+    Parameters
+    ----------
+    details : dict
+        Second return value from `run_reliable_fold_statistics`, keyed by
+        direction and fold and containing condition and label-shuffle results.
+    step1_bins : int, default=35
+        Histogram bin count for the condition-specific null distributions.
+    step2_cols : int, default=3
+        Number of columns in the Hit-minus-Miss null-distribution grid.
+    step2_bins : int, default=40
+        Histogram bin count for the Hit-minus-Miss null distributions.
+
+    Returns
+    -------
+    figures : dict
+        Matplotlib figures keyed by `step1_overview`, `step1_nulls`,
+        `step2_overview`, and `step2_nulls`. The two step2 figures are None
+        when no Hit-minus-Miss results are present. Call `plt.show()` to
+        display the figures.
     """
     from layer_statistics import (
         plot_step1_overview,
@@ -586,6 +772,10 @@ def analyze_trial_coupling(
         population signal. It is stored in the result dictionary and used
         in validation messages.
 
+    condition : str
+        Behavioural condition label included in result metadata and plot
+        titles.
+
     bin_size_ms : float, default=1
         Width of one time bin, in milliseconds. It converts lag-bin
         positions to milliseconds and is passed to both the stPR and delay
@@ -601,6 +791,10 @@ def analyze_trial_coupling(
         If True, plot a histogram of the finite zero-lag coupling strengths
         for this trial. The title contains the original trial ID. No plot
         is generated if there are no finite strengths.
+
+    plot_median_stpr : bool, default=True
+        If True, plot the median stPR profile across analysed neurons for
+        this trial when at least one profile is available.
 
     plot_each_neuron : bool, default=False
         If True, `compute_stpr` generates two plots for every analysed
@@ -929,6 +1123,12 @@ def compute_stpr(
         If True, plot the calculated stPR values against lag in
         milliseconds. A vertical dashed line marks zero lag. The title
         includes `trial_id` and `neuron_id`.
+
+    subpopulation_A, subpopulation_B : str or None, default=None
+        Optional population labels included in figure titles.
+
+    condition : str or None, default=None
+        Optional behavioural condition label included in figure titles.
 
     plot_activity : bool, default=False
         If True, plot two panels sharing a time axis. The upper panel marks
@@ -1270,6 +1470,16 @@ def plot_coupling_strength_histogram(
     trial_id : scalar or None, default=None
         Original trial identifier displayed in the figure title.
 
+    subpopulation_A, subpopulation_B : str or None, default=None
+        Population labels displayed in the figure title.
+
+    num_neurons_A, num_neurons_B : int or None, default=None
+        Population sizes displayed in the figure title; they do not affect
+        the histogram.
+
+    condition : str or None, default=None
+        Behavioural condition displayed in the figure title.
+
     bins : int or array-like, default=30
         Histogram bin specification passed directly to
         `matplotlib.pyplot.hist`. An integer gives the number of bins; an
@@ -1418,6 +1628,12 @@ def analyze_all_trials_coupling(
     subpopulation_B : str
         Label for the population used to construct the reference activity.
 
+    condition : str
+        Behavioural condition label included in the result and plot titles.
+
+    session_id : str
+        Session identifier used in session-level plot titles.
+
     bin_size_ms : float, default=1
         Width of one time bin in milliseconds. Passed to every
         single-trial analysis.
@@ -1430,12 +1646,23 @@ def analyze_all_trials_coupling(
         If True, plot a zero-lag coupling-strength histogram for each
         trial. This is passed to `analyze_trial_coupling`.
 
+    plot_median_stpr : bool, default=False
+        If True, plot the median stPR profile for each trial.
+
     plot_each_neuron : bool, default=False
         If True, create the stPR and activity plots for every analysed
         neuron in every trial. This can create a large number of figures.
 
     plot_delays : bool, default=False
         If True, plot a delay histogram for each trial.
+
+    plot_strengths_session : bool, default=True
+        If True, plot a histogram of pooled coupling strengths across the
+        session after all trials are processed.
+
+    plot_median_stpr_session : bool, default=True
+        If True, plot the session-level median stPR profile when profiles
+        are available.
 
     trial_id_col : str, default="trial_number"
         Column in `trial_metadata` containing the original trial IDs.
